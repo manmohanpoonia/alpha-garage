@@ -90,7 +90,7 @@
   async function loadAll() {
     const page = 1000;
     for (let from = 0; ; from += page) {
-      const { data, error } = await sb.from("docs").select("col,id,data").range(from, from + page - 1);
+      const { data, error } = await sb.from("docs").select("col,id,data").order("col").order("id").range(from, from + page - 1);
       if (error) throw error;
       for (const r of data) (cache[r.col] ||= new Map()).set(r.id, r.data);
       if (data.length < page) break;
@@ -112,7 +112,7 @@
     resyncT = setTimeout(async () => {
       const fresh = {};
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from("docs").select("col,id,data").range(from, from + 999);
+        const { data, error } = await sb.from("docs").select("col,id,data").order("col").order("id").range(from, from + 999);
         if (error) return;
         for (const r of data) (fresh[r.col] ||= new Map()).set(r.id, r.data);
         if (data.length < 1000) break;
