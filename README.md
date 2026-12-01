@@ -76,3 +76,8 @@ To update the app later, drag the new `app` folder onto the same site's **Deploy
 - **Backups:** use Reports, then the Excel exports, once a month. Supabase's paid plan ($25 US a month) adds automatic daily backups if you want them later.
 - **Nothing disappears quietly:** every change is also written to a history table (`docs_history`) that only the owner can read. Payments and invoices can't be deleted, only voided, matching the app.
 - **Live sync:** a change on the manager's phone shows up on your computer within a second or two.
+
+## Updating the app
+
+The live site deploys automatically from the `main` branch of this repository (Netlify publishes the `app/` folder; see `netlify.toml`).
+Edit `source/garage-register.html`, then run `python3 build.py source/garage-register.html app` and commit both.
