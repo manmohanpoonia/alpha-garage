@@ -98,3 +98,10 @@ drop policy if exists attachments_read on storage.objects;
 create policy attachments_read on storage.objects for select to authenticated using (bucket_id = 'attachments' and public.is_staff());
 drop policy if exists attachments_write on storage.objects;
 create policy attachments_write on storage.objects for insert to authenticated with check (bucket_id = 'attachments' and public.is_staff());
+
+-- Only the database itself runs these helpers; nobody can call them directly from outside.
+revoke execute on function public.docs_touch() from public, anon, authenticated;
+revoke execute on function public.is_staff() from public, anon;
+revoke execute on function public.is_owner() from public, anon;
+grant execute on function public.is_staff() to authenticated;
+grant execute on function public.is_owner() to authenticated;
