@@ -1,0 +1,1499 @@
+<title>Alpha Garage Register</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+/* Layout: shop-floor job board. Sticky header + tabs (bottom bar on phones), list cards, slide-up sheets for forms. */
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --surface2:#f6f8fa; --ink:#16202a; --muted:#5b6876; --line:#d6dce3;
+  --accent:#1f5fbf; --accent-ink:#ffffff; --accent-soft:#e3ecfa;
+  --good:#1d7a46; --good-soft:#e2f3e9; --warn:#9a5c00; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#fbe4e2;
+  --shadow:0 10px 30px rgba(16,30,50,.18);
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1419; --surface:#18212a; --surface2:#1e2832; --ink:#e6ebf0; --muted:#93a1b0; --line:#2c3844;
+  --accent:#6ea2ff; --accent-ink:#0b1220; --accent-soft:#1c2c47;
+  --good:#4cc38a; --good-soft:#15301f; --warn:#e7ad4a; --warn-soft:#382a10; --bad:#ff8a80; --bad-soft:#3a1916;
+  --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1419; --surface:#18212a; --surface2:#1e2832; --ink:#e6ebf0; --muted:#93a1b0; --line:#2c3844;
+  --accent:#6ea2ff; --accent-ink:#0b1220; --accent-soft:#1c2c47;
+  --good:#4cc38a; --good-soft:#15301f; --warn:#e7ad4a; --warn-soft:#382a10; --bad:#ff8a80; --bad-soft:#3a1916;
+  --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;padding-bottom:84px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:.01em}
+.num,td.n,.money{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1100px;margin:0 auto}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar{display:flex;align-items:center;gap:12px;padding-block:10px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:1}
+#topLogo{height:40px;max-width:110px;object-fit:contain;border-radius:6px;background:#fff;padding:2px;flex:none}
+.brand h1{font-size:21px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand small{color:var(--muted);font-size:12px}
+nav.tabs{display:flex;gap:4px}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:var(--muted);font-family:var(--f-display);font-weight:600;font-size:15px;padding:8px 12px;border-radius:8px;letter-spacing:.02em}
+nav.tabs a svg{width:20px;height:20px}
+nav.tabs .sm{display:none}
+@media (max-width:760px){nav.tabs .lg{display:none}nav.tabs .sm{display:inline}}
+.bigbtns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media (max-width:1000px){.bigbtns{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.big.own{border-color:var(--warn)}.big.own svg{color:var(--warn)}
+@media (max-width:760px){body.mgr nav.tabs a[data-r="invoices"],body.mgr nav.tabs a[data-r="fleets"],body.mgr nav.tabs a[data-r="register"]{display:none}}
+body.mgr a[data-r="reports"]{display:none}
+details.more > summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;list-style:none;padding:4px 0}
+details.more > summary::-webkit-details-marker{display:none}
+details.more[open] > summary{margin-bottom:8px}
+@media (max-width:760px){.bigbtns{grid-template-columns:repeat(2,minmax(0,1fr))}.bigbtns .big:last-child:nth-child(odd){grid-column:1/-1}}
+.big{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:16px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;min-height:92px}
+.big svg{width:26px;height:26px}
+.big b{font-family:var(--f-display);font-size:19px;font-weight:700;line-height:1.1}
+.big small{color:var(--muted);font-size:12.5px}
+.big.in{background:var(--good);border-color:var(--good);color:#fff}.big.in small{color:rgba(255,255,255,.85)}
+.big.out{background:var(--bad);border-color:var(--bad);color:#fff}.big.out small{color:rgba(255,255,255,.85)}
+.big.wo{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.big.wo small{color:inherit;opacity:.8}
+.big.done{border-color:var(--good)}
+.reg{display:flex;flex-direction:column}
+.reg button{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 2px;text-align:left;cursor:pointer;width:100%}
+.reg button:last-child{border-bottom:0}
+.reg .tm{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.reg .w{min-width:0}.reg .w div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reg .w small{color:var(--muted);font-size:12.5px}
+.reg .a{font-weight:700;font-variant-numeric:tabular-nums}
+.methods{display:flex;flex-wrap:wrap;gap:6px}
+.methods button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:10px 12px;cursor:pointer;font-weight:600;font-size:14px}
+.methods button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bigamt{font-family:var(--f-display);font-size:28px !important;font-weight:700;font-variant-numeric:tabular-nums}
+.picklist{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto}
+.picklist label{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--surface2);cursor:pointer}
+.picklist label .main{flex:1;min-width:0}.picklist label .main small{display:block;color:var(--muted)}
+.picklist input{width:20px;height:20px;flex-shrink:0}
+.diff0{color:var(--good)}.diffx{color:var(--bad)}
+nav.tabs a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px;display:grid;place-items:center;cursor:pointer;color:var(--muted)}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn[aria-current="page"]{color:var(--accent);border-color:var(--accent)}
+@media (max-width:760px){
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);justify-content:space-around;
+    padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+  nav.tabs a{font-size:12.5px;padding:6px 4px;flex:1}
+}
+@media (min-width:761px){nav.tabs a{flex-direction:row;gap:6px}body{padding-bottom:40px}}
+main{padding-block:16px}
+.banner{border:1px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.stat b{display:block;font-family:var(--f-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar .grow{flex:1 1 200px;min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:14.5px;white-space:nowrap}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.good{background:var(--good);color:#fff;border-color:var(--good)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.danger.armed{background:var(--bad);color:#fff}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=search],input[type=date],input[type=number],input[type=tel],input[type=email],select,textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px 10px;min-width:0}
+textarea{min-height:70px;resize:vertical}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted);font-weight:500;min-width:0}
+label.f > input,label.f > select,label.f > textarea{color:var(--ink);font-size:15px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid .full{grid-column:1/-1}
+@media (max-width:560px){.grid,.grid.g3{grid-template-columns:minmax(0,1fr)}}
+.list{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;gap:12px;align-items:center;cursor:pointer;text-align:left;width:100%}
+.card:hover{border-color:var(--accent)}
+.card .main{flex:1;min-width:0}
+.card .t{font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card .t .id{font-family:var(--f-display);font-weight:700;font-size:16px;color:var(--accent)}
+.card .s{color:var(--muted);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+.card .r{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.card .r b{font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;letter-spacing:.02em}
+.pill.open{background:var(--accent-soft);color:var(--accent)}
+.pill.progress{background:var(--warn-soft);color:var(--warn)}
+.pill.done,.pill.paid{background:var(--good-soft);color:var(--good)}
+.pill.unpaid{background:var(--bad-soft);color:var(--bad)}
+.pill.partial{background:var(--warn-soft);color:var(--warn)}
+.pill.fleet{background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+.empty{border:1.5px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;color:var(--muted)}
+.empty h3{color:var(--ink);font-size:20px;margin-bottom:6px}
+.empty .btn{margin-top:12px}
+.section{margin-top:18px}
+.section > h2{font-size:19px;margin-bottom:8px;display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.folder{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.folder > summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.folder > summary::-webkit-details-marker{display:none}
+.folder > summary .ico{width:22px;height:22px;color:var(--accent);flex-shrink:0}
+.folder > summary .main{flex:1;min-width:0}
+.folder[open] > summary{border-bottom:1px solid var(--line);background:var(--surface2)}
+.folder .inner{padding:8px;display:flex;flex-direction:column;gap:6px}
+.folder .inner .card{border-color:transparent;background:var(--surface2)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--surface2)}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tfoot td{font-weight:700}
+/* Line editor */
+.lines{display:flex;flex-direction:column;gap:8px}
+.line{display:grid;grid-template-columns:92px minmax(0,1fr) 78px 96px 92px 34px;gap:6px;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px}
+.line .amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;padding-right:4px}
+.line input,.line select{padding:7px 8px}
+.line .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:20px;line-height:1}
+.linehead{display:grid;grid-template-columns:92px minmax(0,1fr) 78px 96px 92px 34px;gap:6px;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:0 6px}
+.linehead .r{text-align:right}
+@media (max-width:640px){
+  .linehead{display:none}
+  .line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}
+  .line .desc{grid-column:1/-1;order:-1}
+  .line .ltype{grid-column:1/3}
+  .line .amt{grid-column:1/3;text-align:left}
+  .line .x{grid-row:2;grid-column:3}
+}
+.totals{display:grid;grid-template-columns:auto auto;justify-content:end;gap:4px 18px;margin-top:10px;font-variant-numeric:tabular-nums}
+.totals .gt{font-family:var(--f-display);font-size:22px;font-weight:700}
+/* Sheets */
+.scrim{position:fixed;inset:0;background:rgba(10,18,28,.45);z-index:40;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;
+  padding:calc(24px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sheet{background:var(--bg);border-radius:14px;width:100%;max-width:860px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.sheet > .sh{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.sheet > .sh h2{font-size:22px;flex:1;min-width:0}
+.sheet > .sb{padding:16px;display:flex;flex-direction:column;gap:14px}
+.sheet > .sf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;background:var(--surface);border-top:1px solid var(--line);justify-content:flex-end}
+.sheet > .sf .left{margin-right:auto;display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:560px){.scrim{padding:0;align-items:stretch}.sheet{border-radius:0;min-height:100%}.sheet > .sh{padding-top:calc(14px + env(safe-area-inset-top,0px))}.sheet > .sf{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));position:sticky;bottom:0}}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.box > h3{font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:8px 14px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.att{display:flex;gap:8px;flex-wrap:wrap}
+.att a{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;text-decoration:none;color:var(--ink);background:var(--surface2);font-size:13.5px;max-width:100%}
+.att a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att img{width:36px;height:36px;object-fit:cover;border-radius:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:60;font-weight:500;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+.check{display:flex;gap:10px;align-items:center}
+.check input{width:20px;height:20px;flex-shrink:0}
+.inout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:760px){.inout{grid-template-columns:minmax(0,1fr)}}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(12px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+
+<header class="top">
+  <div class="wrap topbar">
+    <img id="topLogo" alt="" hidden><div class="brand"><h1 id="shopName">Alpha Auto Repair</h1><small id="syncState">Connecting…</small></div>
+    <nav class="tabs" id="tabs">
+      <a href="#today" data-r="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</a>
+      <a href="#jobs" data-r="jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span class="lg">Work orders</span><span class="sm">Jobs</span></a>
+      <a href="#invoices" data-r="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>Invoices</a>
+      <a href="#fleets" data-r="fleets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Fleets</a>
+      <a href="#suppliers" data-r="suppliers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Suppliers</a>
+      <a href="#register" data-r="register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/></svg>Register</a>
+    </nav>
+    <a class="iconbtn" href="#reports" data-r="reports" aria-label="Reports" title="Reports (owner)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a>
+    <a class="iconbtn" href="#shop-settings" data-r="shop-settings" aria-label="Shop settings" title="Shop settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+  </div>
+</header>
+<main class="wrap" id="view"></main>
+<div id="sheetRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+(() => {
+"use strict";
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")); return isFinite(n) ? n : 0; };
+const money = n => (r2(n) < 0 ? "-$" : "$") + Math.abs(r2(n)).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pad = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+const fmtDate = s => { if (!s) return ""; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric" }); };
+const shortDate = s => { if (!s) return ""; const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-CA", { month: "short", day: "numeric" }); };
+const clone = o => JSON.parse(JSON.stringify(o ?? {}));
+const METHODS = ["Cash", "Debit", "Credit card", "E-transfer", "Cheque", "Bank transfer", "On account", "Other"];
+const PAY_METHODS = ["Cash", "Debit", "Credit card", "E-transfer", "Cheque", "Bank transfer"];
+const OWNER_CASH = "Owner's cash (already taken)";
+const DEFAULT_SHOP = { name: "Alpha Auto Repair and Collision Centre", address: "120 Orenda Rd Unit 11\nBrampton, ON L6W 1W2", phone: "(437) 388-1451", email: "", hstNumber: "", hstRate: 13, labourRate: 100, partsMarkup: 0, footer: "Thank you for your business!", fleetTerms: "Net 30" };
+
+const S = { shop: { ...DEFAULT_SHOP }, fleets: [], vehicles: [], workorders: [], invoices: [], suppliers: [], supplierInvoices: [], entries: [], closings: [] };
+const COLS = ["fleets", "vehicles", "workorders", "invoices", "suppliers", "supplierInvoices", "entries", "closings"];
+let USER = null, ME = "", OWNER = false; const NAMES = {}; const askedNames = new Set();
+function nameOf(id) {
+  if (!id) return "";
+  if (!(id in NAMES) && USER && !askedNames.has(id)) { askedNames.add(id); clearTimeout(nameOf.t); nameOf.t = setTimeout(async () => { const ids = [...askedNames].filter(x => !(x in NAMES)); if (!ids.length) return; try { const ps = await USER.profiles(ids); ids.forEach(x => NAMES[x] = (ps && ps[x] && ps[x].name) || ""); paint(); } catch (e) { } }, 50); }
+  return NAMES[id] || "";
+}
+const stamp = () => ({ at: new Date().toISOString(), by: ME });
+const timeOf = iso => iso ? new Date(iso).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : "";
+const loaded = new Set();
+let db = null, assets = null, downloads = null, DESK = null, DESK_STATE = "";
+
+function toast(msg) { const r = $("#toastRoot"); r.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = "", 2600); }
+function byId(col, id) { return S[col].find(x => x.id === id); }
+function nextNo(col, start) { return [...S[col], ...(VOIDED[col] || [])].reduce((m, x) => Math.max(m, Number(x.number) || 0), start - 1) + 1; }
+const VOIDABLE = ["invoices", "supplierInvoices", "entries"]; const VOIDED = {};
+
+/* ---------- money math ---------- */
+function totals(lines, rate) {
+  let parts = 0, labour = 0, other = 0;
+  for (const l of lines || []) { const a = r2(num(l.qty) * num(l.price)); if (l.type === "labour") labour += a; else if (l.type === "part") parts += a; else other += a; }
+  const sub = r2(parts + labour + other), hst = r2(sub * (num(rate) / 100));
+  return { parts: r2(parts), labour: r2(labour), other: r2(other), sub, hst, total: r2(sub + hst) };
+}
+function invState(inv) {
+  const t = totals(inv.lines, inv.hstRate ?? S.shop.hstRate);
+  const paid = r2((inv.payments || []).filter(p => !p.void).reduce((s, p) => s + num(p.amount), 0));
+  const bal = r2(t.total - paid);
+  const status = t.total > 0 && bal <= 0.004 ? "paid" : paid > 0 ? "partial" : "unpaid";
+  return { ...t, paid, bal, status };
+}
+const STATUS_LABEL = { open: "Open", progress: "In progress", waiting: "Waiting parts", done: "Completed", paid: "Paid", unpaid: "Unpaid", partial: "Part paid" };
+const pill = (st, label) => `<span class="pill ${st === "waiting" ? "progress" : st}">${esc(label || STATUS_LABEL[st] || st)}</span>`;
+function vehLabel(v) { if (!v) return ""; return [v.unit ? "Unit " + v.unit : "", [v.year, v.make, v.model].filter(Boolean).join(" "), v.plate].filter(Boolean).join(" · "); }
+function woWho(wo) { return wo.kind === "fleet" ? (byId("fleets", wo.fleetId)?.name || "Fleet") : (wo.customer?.name || "Walk-in"); }
+
+/* ---------- data ---------- */
+async function save(col, id, data) {
+  if (!db) { toast("Can't save here. Open this app inside Claude."); throw new Error("no db"); }
+  data.updatedAt = new Date().toISOString();
+  if (ME) data.updatedBy = ME;
+  if (!data.createdAt) { data.createdAt = data.updatedAt; if (ME) data.createdBy = ME; }
+  try { await db.collection(col).doc(id).set(data); }
+  catch (e) { toast(e && e.code === "quota_exceeded" ? "Storage is full. Delete some old records." : "Couldn't save. Check your connection and try again."); throw e; }
+}
+async function remove(col, id) { try { await db.collection(col).doc(id).delete(); } catch (e) { toast("Couldn't delete. Try again."); throw e; } }
+function newId(col) { return db ? db.collection(col).doc().id : "local" + Date.now() + Math.random().toString(36).slice(2, 7); }
+
+async function boot() {
+  route();
+  let c = window.claude;
+  db = c ? await c.use("db").catch(() => null) : null;
+  if (!db) { $("#syncState").textContent = "Not connected"; offline = true; renderView(); return; }
+  c.use("assets").then(a => { assets = a; }).catch(() => {});
+  c.use("downloads").then(d => { downloads = d; }).catch(() => {});
+  c.use("desktop").then(async dk => { DESK = dk; try { DESK_STATE = (await dk?.install?.state()) || ""; } catch (e) { } paint(); }).catch(() => {});
+  c.use("user").then(async u => { if (!u) return; USER = u; try { ME = (await u.id()) || ""; OWNER = !!(await u.isOwner()); } catch (e) { } paint(); }).catch(() => {});
+  const timer = setTimeout(() => { if (loaded.size < COLS.length + 1) $("#syncState").textContent = "Can't reach saved data yet…"; }, 10000);
+  const done = () => { if (loaded.size >= COLS.length + 1) { clearTimeout(timer); $("#syncState").textContent = "Synced · " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }); } };
+  db.doc("settings/shop").onSnapshot(s => { S.shop = { ...DEFAULT_SHOP, ...(s.exists ? s.data() : {}) }; if (!s.metadata.fromCache) loaded.add("shop"); done(); paint(); }, err);
+  for (const col of COLS) {
+    db.collection(col).onSnapshot(snap => { const all = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (VOIDABLE.includes(col)) { S[col] = all.filter(x => !x.void); VOIDED[col] = all.filter(x => x.void); } else S[col] = all; if (!snap.metadata.fromCache) loaded.add(col); done(); paint(); }, err);
+  }
+}
+function err(e) { $("#syncState").textContent = e && e.code === "revoked" ? "Access changed" : "Connection problem"; }
+let offline = false;
+let paintQueued = false;
+function paint() { if (paintQueued) return; paintQueued = true; requestAnimationFrame(() => { paintQueued = false; document.body.classList.toggle("mgr", !!USER && !OWNER); { const tl = $("#topLogo"); if (S.shop.logo) { if (tl.getAttribute("src") !== S.shop.logo) tl.src = S.shop.logo; tl.hidden = false; } else tl.hidden = true; } $("#shopName").textContent = S.shop.name || "Garage Register"; renderView(); sheetRefresh(); }); }
+
+/* ---------- routing ---------- */
+const ROUTES = ["today", "reports", "jobs","invoices", "fleets", "suppliers", "register", "shop-settings"];
+let R = "jobs";
+function route() {
+  const h = location.hash.replace("#", "");
+  R = ROUTES.includes(h) ? h : "today";
+  $$("[data-r]").forEach(a => a.dataset.r === R ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  mounted = null; renderView();
+}
+window.addEventListener("hashchange", route);
+let mounted = null;
+function renderView() {
+  const V = VIEWS[R];
+  if (mounted !== R) { $("#view").innerHTML = (offline ? `<div class="banner">This app saves to a shared database that only works when it's opened in Claude. Nothing you enter here will be kept.</div>` : "") + V.mount(); mounted = R; V.bind && V.bind(); }
+  V.update();
+}
+
+/* ---------- views ---------- */
+const UI = { jobFilter: "active", jobQ: "", invFilter: "unpaid", invKind: "all", invQ: "", regMode: "day", regDate: today() };
+const VIEWS = {};
+
+VIEWS.jobs = {
+  mount: () => `
+    <div class="stats" id="jobStats"></div>
+    <div class="toolbar">
+      <div class="chips" role="group" aria-label="Show">
+        ${[["active", "In the shop"], ["done", "Completed"], ["all", "All"]].map(([k, l]) => `<button class="chip" data-jf="${k}" aria-pressed="${UI.jobFilter === k}">${l}</button>`).join("")}
+      </div>
+      <input class="grow" type="search" id="jobQ" placeholder="Search plate, name, unit, WO #" value="${esc(UI.jobQ)}">
+      <button class="btn primary" id="newWO">+ New work order</button>
+    </div>
+    <div class="list" id="jobList"></div>`,
+  bind() {
+    $$("[data-jf]").forEach(b => b.onclick = () => { UI.jobFilter = b.dataset.jf; $$("[data-jf]").forEach(x => x.setAttribute("aria-pressed", x === b)); VIEWS.jobs.update(); });
+    $("#jobQ").oninput = e => { UI.jobQ = e.target.value; VIEWS.jobs.update(); };
+    $("#newWO").onclick = () => openWO(null);
+  },
+  update() {
+    const wos = S.workorders.slice().sort((a, b) => (b.number || 0) - (a.number || 0));
+    const active = wos.filter(w => w.status !== "done");
+    const unpaid = S.invoices.map(invState).filter(s => s.status !== "paid");
+    const owedIn = r2(unpaid.reduce((s, x) => s + x.bal, 0));
+    const owedOut = r2(S.supplierInvoices.filter(x => !x.paid).reduce((s, x) => s + num(x.total), 0));
+    const td = today();
+    const inToday = r2(S.invoices.flatMap(i => i.payments || []).filter(p => p.date === td).reduce((s, p) => s + num(p.amount), 0));
+    $("#jobStats").innerHTML = `
+      <div class="stat"><b>${active.length}</b><span>Vehicles in shop</span></div>
+      <div class="stat"><b>${money(inToday)}</b><span>Taken in today</span></div>
+      <div class="stat"><b>${money(owedIn)}</b><span>Customers owe us</span></div>
+      <div class="stat"><b>${money(owedOut)}</b><span>We owe suppliers</span></div>`;
+    const q = UI.jobQ.trim().toLowerCase();
+    let list = UI.jobFilter === "active" ? active : UI.jobFilter === "done" ? wos.filter(w => w.status === "done") : wos;
+    if (q) list = list.filter(w => [("wo-" + w.number), woWho(w), vehLabel(w.vehicle), w.vehicle?.vin, w.complaint, w.customer?.phone].join(" ").toLowerCase().includes(q));
+    if (!list.length) {
+      $("#jobList").innerHTML = S.workorders.length ? `<div class="empty">No work orders match.</div>` :
+        `<div class="empty"><h3>No work orders yet</h3>When a car or fleet van comes in, create a work order. Add parts and labour as you go, then complete it to make the invoice.<br><button class="btn primary" data-act="newwo">+ New work order</button></div>`;
+      const b = $("[data-act=newwo]"); if (b) b.onclick = () => openWO(null);
+      return;
+    }
+    $("#jobList").innerHTML = list.map(w => {
+      const t = totals(w.lines, S.shop.hstRate);
+      const inv = w.invoiceId && byId("invoices", w.invoiceId);
+      return `<button class="card" data-wo="${esc(w.id)}">
+        <div class="main"><div class="t"><span class="id">WO-${esc(w.number)}</span>${esc(vehLabel(w.vehicle) || "Vehicle")}</div>
+        <div class="s">${w.kind === "fleet" ? pill("fleet", "Fleet") + " " : ""}${w.comebackOf ? pill("partial", "Comeback") + " " : ""}${esc(woWho(w))} · in ${esc(shortDate(w.dateIn))}${w.complaint ? " · " + esc(w.complaint.slice(0, 80)) : ""}</div></div>
+        <div class="r">${pill(w.status || "open")}<b>${t.total ? money(t.total) : ""}</b>${inv ? `<span class="s">INV-${esc(inv.number)}</span>` : ""}</div></button>`;
+    }).join("");
+    $$("[data-wo]").forEach(b => b.onclick = () => openWO(b.dataset.wo));
+  }
+};
+
+VIEWS.invoices = {
+  mount: () => `
+    <div class="stats" id="invStats"></div>
+    <div class="toolbar">
+      <div class="chips" role="group" aria-label="Status">${[["unpaid", "Unpaid"], ["paid", "Paid"], ["all", "All"]].map(([k, l]) => `<button class="chip" data-if="${k}" aria-pressed="${UI.invFilter === k}">${l}</button>`).join("")}</div>
+      <div class="chips" role="group" aria-label="Customer type">${[["all", "Everyone"], ["walkin", "Walk-in"], ["fleet", "Fleet"]].map(([k, l]) => `<button class="chip" data-ik="${k}" aria-pressed="${UI.invKind === k}">${l}</button>`).join("")}</div>
+      <input class="grow" type="search" id="invQ" placeholder="Search invoice #, name, plate" value="${esc(UI.invQ)}">
+      <button class="btn" id="newInv">+ Invoice without work order</button>
+    </div>
+    <div class="list" id="invList"></div>`,
+  bind() {
+    $$("[data-if]").forEach(b => b.onclick = () => { UI.invFilter = b.dataset.if; $$("[data-if]").forEach(x => x.setAttribute("aria-pressed", x === b)); VIEWS.invoices.update(); });
+    $$("[data-ik]").forEach(b => b.onclick = () => { UI.invKind = b.dataset.ik; $$("[data-ik]").forEach(x => x.setAttribute("aria-pressed", x === b)); VIEWS.invoices.update(); });
+    $("#invQ").oninput = e => { UI.invQ = e.target.value; VIEWS.invoices.update(); };
+    $("#newInv").onclick = () => openInvoice(null);
+  },
+  update() {
+    const all = S.invoices.map(i => ({ i, s: invState(i) })).sort((a, b) => (b.i.number || 0) - (a.i.number || 0));
+    const unpaid = all.filter(x => x.s.status !== "paid");
+    const fleetOwe = r2(unpaid.filter(x => x.i.kind === "fleet").reduce((s, x) => s + x.s.bal, 0));
+    const walkOwe = r2(unpaid.filter(x => x.i.kind !== "fleet").reduce((s, x) => s + x.s.bal, 0));
+    const m = today().slice(0, 7);
+    const billed = r2(all.filter(x => (x.i.date || "").startsWith(m)).reduce((s, x) => s + x.s.total, 0));
+    $("#invStats").innerHTML = `
+      <div class="stat"><b>${unpaid.length}</b><span>Unpaid invoices</span></div>
+      <div class="stat"><b>${money(fleetOwe)}</b><span>Fleets owe</span></div>
+      <div class="stat"><b>${money(walkOwe)}</b><span>Walk-ins owe</span></div>
+      <div class="stat"><b>${money(billed)}</b><span>Billed this month</span></div>`;
+    const q = UI.invQ.trim().toLowerCase();
+    let list = all.filter(x => UI.invFilter === "all" || (UI.invFilter === "paid" ? x.s.status === "paid" : x.s.status !== "paid"));
+    if (UI.invKind !== "all") list = list.filter(x => (x.i.kind === "fleet") === (UI.invKind === "fleet"));
+    if (q) list = list.filter(x => ["inv-" + x.i.number, x.i.billTo?.name, vehLabel(x.i.vehicle), x.i.vehicle?.vin].join(" ").toLowerCase().includes(q));
+    if (!list.length) { $("#invList").innerHTML = `<div class="empty">${S.invoices.length ? "No invoices match." : "<h3>No invoices yet</h3>Invoices are made when you complete a work order. You can still edit them afterwards."}</div>`; return; }
+    $("#invList").innerHTML = list.map(({ i, s }) => `<button class="card" data-inv="${esc(i.id)}">
+      <div class="main"><div class="t"><span class="id">INV-${esc(i.number)}</span>${esc(i.billTo?.name || "")}</div>
+      <div class="s">${i.kind === "fleet" ? pill("fleet", "Fleet") + " " : ""}${esc(shortDate(i.date))}${i.vehicle ? " · " + esc(vehLabel(i.vehicle)) : ""}</div></div>
+      <div class="r">${pill(s.status)}<b>${money(s.total)}</b>${s.status === "partial" ? `<span class="s">${money(s.bal)} left</span>` : ""}</div></button>`).join("");
+    $$("[data-inv]").forEach(b => b.onclick = () => openInvoice(b.dataset.inv));
+  }
+};
+
+VIEWS.fleets = {
+  mount: () => `<div class="toolbar"><h2 class="grow" style="font-size:22px">Fleet customers</h2><button class="btn primary" id="newFleet">+ Add fleet company</button></div><div class="list" id="fleetList"></div>`,
+  bind() { $("#newFleet").onclick = () => openFleet(null); },
+  update() {
+    if (!S.fleets.length) { $("#fleetList").innerHTML = `<div class="empty"><h3>No fleet companies yet</h3>Add each fleet company and its vans. Fleet jobs get their own invoice that stays unpaid until the company pays.<br><button class="btn primary" data-act="nf">+ Add fleet company</button></div>`; $("[data-act=nf]").onclick = () => openFleet(null); return; }
+    $("#fleetList").innerHTML = S.fleets.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "")).map(f => {
+      const vans = S.vehicles.filter(v => v.fleetId === f.id).length;
+      const un = S.invoices.filter(i => i.fleetId === f.id).map(invState).filter(s => s.status !== "paid");
+      const inShop = S.workorders.filter(w => w.fleetId === f.id && w.status !== "done").length;
+      return `<button class="card" data-fl="${esc(f.id)}"><div class="main"><div class="t">${esc(f.name)}</div>
+        <div class="s">${vans} van${vans === 1 ? "" : "s"}${inShop ? ` · ${inShop} in shop` : ""}${f.contact ? " · " + esc(f.contact) : ""}</div></div>
+        <div class="r">${un.length ? pill("unpaid", un.length + " unpaid") : pill("paid", "All paid")}<b>${un.length ? money(un.reduce((s, x) => s + x.bal, 0)) : ""}</b></div></button>`;
+    }).join("");
+    $$("[data-fl]").forEach(b => b.onclick = () => openFleet(b.dataset.fl));
+  }
+};
+
+VIEWS.suppliers = {
+  mount: () => `
+    <div class="stats" id="supStats"></div>
+    <div class="toolbar"><h2 class="grow" style="font-size:22px">Supplier invoices by day</h2>
+      <button class="btn" id="manageSup">Suppliers</button><button class="btn primary" id="newSI">+ Add supplier invoice</button></div>
+    <div class="list" id="supDays"></div>
+    <div class="section"><h2>What we owe each supplier</h2><div class="tablewrap" id="supOwe"></div></div>`,
+  bind() { $("#newSI").onclick = () => openSI(null); $("#manageSup").onclick = () => openSuppliers(); },
+  update() {
+    const all = S.supplierInvoices;
+    const owed = r2(all.filter(x => !x.paid).reduce((s, x) => s + num(x.total), 0));
+    const m = today().slice(0, 7);
+    const month = r2(all.filter(x => (x.date || "").startsWith(m)).reduce((s, x) => s + num(x.total), 0));
+    const paidMonth = r2(all.filter(x => x.paid && (x.paidDate || "").startsWith(m)).reduce((s, x) => s + num(x.total), 0));
+    $("#supStats").innerHTML = `<div class="stat"><b>${all.filter(x => !x.paid).length}</b><span>Unpaid supplier bills</span></div>
+      <div class="stat"><b>${money(owed)}</b><span>We owe suppliers</span></div>
+      <div class="stat"><b>${money(month)}</b><span>Bought this month</span></div>
+      <div class="stat"><b>${money(paidMonth)}</b><span>Paid this month</span></div>`;
+    const days = {};
+    for (const x of all) (days[x.date || "No date"] ||= []).push(x);
+    const keys = Object.keys(days).sort().reverse();
+    if (!keys.length) {
+      $("#supDays").innerHTML = `<div class="empty"><h3>No supplier invoices yet</h3>Each day gets its own folder. Add the invoices that came in, attach a photo or PDF, link them to the work order, and mark how they were paid.<br><button class="btn primary" data-act="nsi">+ Add supplier invoice</button></div>`;
+      $("[data-act=nsi]").onclick = () => openSI(null);
+    } else {
+      $("#supDays").innerHTML = keys.map((k, idx) => {
+        const items = days[k].sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || ""));
+        const tot = r2(items.reduce((s, x) => s + num(x.total), 0)), unp = items.filter(x => !x.paid).length;
+        return `<details class="folder" ${idx < 2 ? "open" : ""}><summary><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <div class="main"><b>${esc(k === "No date" ? k : fmtDate(k))}</b><div class="muted" style="font-size:13px">${items.length} invoice${items.length === 1 ? "" : "s"} · ${money(tot)}</div></div>
+          ${unp ? pill("unpaid", unp + " unpaid") : pill("paid", "All paid")}</summary>
+          <div class="inner">${items.map(x => {
+            const wo = x.workOrderId && byId("workorders", x.workOrderId);
+            return `<button class="card" data-si="${esc(x.id)}"><div class="main"><div class="t">${esc(x.supplierName || "Supplier")} <span class="muted" style="font-weight:400">#${esc(x.invoiceNo || "")}</span></div>
+            <div class="s">${wo ? "WO-" + esc(wo.number) + " · " + esc(vehLabel(wo.vehicle)) : "Not linked to a job"}${(x.attachments || []).length ? " · 📎 " + x.attachments.length : ""}</div></div>
+            <div class="r">${x.credit ? pill("partial", x.paid ? "Credit used" : "Credit") : x.paid ? pill("paid", "Paid · " + esc(x.method || "")) : pill("unpaid")}<b>${money(x.total)}</b></div></button>`;
+          }).join("")}</div></details>`;
+      }).join("");
+      $$("[data-si]").forEach(b => b.onclick = () => openSI(b.dataset.si));
+    }
+    const names = [...new Set([...S.suppliers.map(s => s.name), ...all.map(x => x.supplierName)].filter(Boolean))].sort();
+    $("#supOwe").innerHTML = names.length ? `<table><thead><tr><th>Supplier</th><th class="n">Unpaid bills</th><th class="n">Owed</th><th class="n">Bought this month</th></tr></thead><tbody>${names.map(n => {
+      const xs = all.filter(x => x.supplierName === n), un = xs.filter(x => !x.paid);
+      return `<tr><td>${esc(n)}</td><td class="n">${un.length}</td><td class="n">${money(un.reduce((s, x) => s + num(x.total), 0))}</td><td class="n">${money(xs.filter(x => (x.date || "").startsWith(m)).reduce((s, x) => s + num(x.total), 0))}</td></tr>`;
+    }).join("")}</tbody></table>` : `<div style="padding:14px" class="muted">Add your parts suppliers under "Suppliers" to see what you owe each one.</div>`;
+  }
+};
+
+/* every money movement for a day ("YYYY-MM-DD") or month ("YYYY-MM") */
+function flows(key) {
+  const hit = typeof key === "function" ? key : d => (d || "").startsWith(key); const ins = [], outs = [];
+  for (const i of S.invoices) (i.payments || []).forEach(p => { if (p.entryId || p.void) return; if (hit(p.date)) ins.push({ date: p.date, at: p.at || "", by: p.by, what: `INV-${i.number} · ${i.billTo?.name || ""}`, sub: i.kind === "fleet" ? "Fleet payment" : "Customer payment", method: p.method, amount: num(p.amount), open: () => openInvoice(i.id) }); });
+  for (const x of S.supplierInvoices) if (x.paid && hit(x.paidDate)) outs.push({ date: x.paidDate, at: x.paidAt || "", by: x.paidBy, what: `${x.supplierName || "Supplier"} #${x.invoiceNo || ""}`, sub: "Supplier invoice", method: x.method, amount: num(x.total), open: () => openSI(x.id) });
+  const fromOwner = [];
+  for (const e of S.entries) if (!e.void && hit(e.date)) (e.dir === "out" && e.method === OWNER_CASH ? fromOwner : e.dir === "in" ? ins : outs).push({ date: e.date, at: e.createdAt || "", by: e.createdBy, what: [e.party, e.desc].filter(Boolean).join(" · ") || e.category || "Entry", sub: e.category || (e.dir === "in" ? "Money in" : "Money out"), method: e.method, amount: num(e.amount), open: () => openEntry(e.id) });
+  const srt = (a, b) => (a.date + a.at).localeCompare(b.date + b.at); ins.sort(srt); outs.sort(srt);
+  const sum = (rows, m) => r2(rows.filter(x => !m || x.method === m).reduce((s, x) => s + x.amount, 0));
+  return { ins, outs, fromOwner, tin: sum(ins), tout: sum(outs), cashIn: sum(ins, "Cash"), cashOut: sum(outs, "Cash") };
+}
+function woReceived(woId) { return r2(S.entries.filter(e => e.dir === "in" && !e.void && e.workOrderId === woId).reduce((a, e) => a + num(e.amount), 0)); }
+function prevClosing(date) { return S.closings.filter(c => c.id < date).sort((a, b) => b.id.localeCompare(a.id))[0]; }
+function expectedCash(date) { const f = flows(date), pc = prevClosing(date); const ex = S.closings.find(c => c.id === date); const opening = ex ? num(ex.opening) : pc ? num(pc.counted) : 0; return { opening, cashIn: f.cashIn, cashOut: f.cashOut, expected: r2(opening + f.cashIn - f.cashOut), f }; }
+
+const IC = {
+  wo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
+  in: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13M6 11l6 6 6-6M4 20h16"/></svg>',
+  out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7M6 13l6-6 6 6M4 4h16"/></svg>',
+  inv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>'
+};
+VIEWS.today = {
+  mount: () => `<div class="bigbtns" id="bigBtns"></div><div class="stats" id="tStats"></div><div class="box" style="margin-bottom:12px"><h3>Cars in the shop <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">tap one to add parts or finish it</span></h3><div class="list" id="tShop"></div></div><div class="inout"><div class="box"><h3>Today's register <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400" id="tDate"></span></h3><div class="reg" id="tReg"></div></div><div class="box"><h3>Needs attention</h3><div class="list" id="tAttn"></div></div></div>`,
+  bind() {},
+  update() {
+    const td = today(); const cl = S.closings.find(c => c.id === td);
+    $("#bigBtns").innerHTML = `
+      <button class="big wo" data-b="wo">${IC.wo}<b>Car in</b><small>New work order</small></button>
+      <button class="big in" data-b="in">${IC.in}<b>Receive money</b><small>Payment or cash job</small></button>
+      <button class="big out" data-b="out">${IC.out}<b>Pay money</b><small>Supplier, wages, expense</small></button>
+      <button class="big" data-b="si">${IC.inv}<b>Parts invoice</b><small>Take a picture</small></button>
+      <button class="big own" data-b="own"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg><b>Owner took cash</b><small>Cash out of the drawer</small></button>
+      <button class="big ${cl ? "done" : ""}" data-b="close">${IC.close}<b>${cl ? "Day closed" : "Close day"}</b><small>${cl ? (Math.abs(num(cl.diff)) < 0.005 ? "Cash balanced" : (num(cl.diff) > 0 ? "Cash over by " : "Cash short by ") + money(Math.abs(num(cl.diff)))) : "Count the cash"}</small></button>`;
+    const act = { wo: () => openWO(null), in: () => openReceive(), out: () => openPay(), own: () => openPay("Owner took cash"), si: () => openSI(null), close: () => openClosing(td) };
+    $$("[data-b]").forEach(b => b.onclick = act[b.dataset.b]);
+    const ec = expectedCash(td), f = ec.f;
+    const active = S.workorders.filter(w => w.status !== "done");
+    $("#tStats").innerHTML = `<div class="stat"><b class="pos">${money(f.tin)}</b><span>Money in today</span></div><div class="stat"><b class="neg">${money(f.tout)}</b><span>Money out today</span></div>
+      <div class="stat"><b>${money(ec.expected)}</b><span>Cash should be in drawer</span></div><div class="stat"><b>${active.length}</b><span>Vehicles in shop</span></div>`;
+    $("#tDate").textContent = fmtDate(td);
+    $("#tShop").innerHTML = active.length ? active.slice().sort((a, b) => (a.number || 0) - (b.number || 0)).map(w => `<button class="card" data-sw="${esc(w.id)}"><div class="main"><div class="t"><span class="id">WO-${esc(w.number)}</span>${esc(vehLabel(w.vehicle) || "Vehicle")}</div><div class="s">${w.kind === "fleet" ? pill("fleet", "Fleet") + " " : ""}${esc(woWho(w))}${w.complaint ? " · " + esc(w.complaint.slice(0, 60)) : ""}</div></div><div class="r">${pill(w.status || "open")}</div></button>`).join("") : `<div class="muted">No cars in the shop. Tap Car in when one arrives.</div>`;
+    $$("#tShop [data-sw]").forEach(b => b.onclick = () => openWO(b.dataset.sw));
+    const rows = [...f.ins.map(x => ({ ...x, s: 1 })), ...f.outs.map(x => ({ ...x, s: -1 }))].sort((a, b) => (a.at || "").localeCompare(b.at || ""));
+    const OPEN = [];
+    $("#tReg").innerHTML = rows.length ? rows.map(r => { OPEN.push(r.open); const who = nameOf(r.by); return `<button data-o="${OPEN.length - 1}"><span class="tm">${esc(timeOf(r.at))}</span><span class="w"><div>${esc(r.what)}</div><small>${esc(r.sub)} · ${esc(r.method || "")}${who ? " · " + esc(who) : ""}</small></span><span class="a ${r.s > 0 ? "pos" : "neg"}">${r.s > 0 ? "+" : "−"}${money(r.amount)}</span></button>`; }).join("") : `<div class="muted">Nothing yet today. Every payment in or out shows up here.</div>`;
+    $$("#tReg [data-o]").forEach(b => b.onclick = () => OPEN[+b.dataset.o]());
+    const owe = S.invoices.filter(i => i.kind !== "fleet").map(i => ({ i, s: invState(i) })).filter(x => x.s.status !== "paid" && x.s.total > 0).sort((a, b) => (a.i.date || "").localeCompare(b.i.date || ""));
+    const fleetOwe = r2(S.invoices.filter(i => i.kind === "fleet").map(invState).filter(s => s.status !== "paid").reduce((a, s) => a + s.bal, 0));
+    const supOwe = r2(S.supplierInvoices.filter(x => !x.paid).reduce((a, x) => a + num(x.total), 0));
+    const waiting = active.filter(w => w.status === "waiting").length;
+    const yc = prevClosing(td);
+    const items = [];
+    owe.forEach(({ i, s }) => items.push(`<button class="card" data-oi="${esc(i.id)}"><div class="main"><div class="t">${esc(i.billTo?.name || "Customer")} owes</div><div class="s">INV-${esc(i.number)} · ${esc(shortDate(i.date))} · ${esc(vehLabel(i.vehicle))}</div></div><div class="r">${pill(s.status)}<b>${money(s.bal)}</b></div></button>`));
+    if (fleetOwe) items.push(`<a class="card" href="#fleets" style="text-decoration:none;color:inherit"><div class="main"><div class="t">Fleets owe us</div><div class="s">See each company on the Fleets tab</div></div><div class="r"><b>${money(fleetOwe)}</b></div></a>`);
+    if (supOwe) items.push(`<a class="card" href="#suppliers" style="text-decoration:none;color:inherit"><div class="main"><div class="t">We owe suppliers</div><div class="s">${S.supplierInvoices.filter(x => !x.paid).length} unpaid supplier invoices</div></div><div class="r"><b>${money(supOwe)}</b></div></a>`);
+    if (waiting) items.push(`<a class="card" href="#jobs" style="text-decoration:none;color:inherit"><div class="main"><div class="t">${waiting} job${waiting === 1 ? "" : "s"} waiting for parts</div></div></a>`);
+    if (!yc && S.closings.length === 0 && !cl) items.push(`<div class="muted" style="font-size:13.5px">Tip: tap Close day at the end of the day to count the cash. Tomorrow's opening cash comes from tonight's count.</div>`);
+    $("#tAttn").innerHTML = items.join("") || `<div class="muted">All clear. Nobody owes money and nothing is waiting.</div>`;
+    $$("#tAttn [data-oi]").forEach(b => b.onclick = () => openTakePayment(b.dataset.oi));
+  }
+};
+
+VIEWS.register = {
+  mount: () => `
+    <div class="toolbar"><div class="seg" role="group" aria-label="Period"><button data-rm="day" aria-pressed="${UI.regMode === "day"}">Day</button><button data-rm="month" aria-pressed="${UI.regMode === "month"}">Month</button></div>
+      <input type="${UI.regMode === "day" ? "date" : "month"}" id="regDate" value="${UI.regMode === "day" ? UI.regDate : UI.regDate.slice(0, 7)}" style="max-width:190px">
+      <span class="grow"></span><button class="btn" id="newOut">+ Money out</button><button class="btn" id="newIn">+ Money in</button></div>
+    <div class="stats" id="regStats"></div><div class="inout" id="regBody"></div>`,
+  bind() {
+    $$("[data-rm]").forEach(b => b.onclick = () => { UI.regMode = b.dataset.rm; mounted = null; renderView(); });
+    $("#regDate").onchange = e => { const v = e.target.value; if (!v) return; UI.regDate = UI.regMode === "day" ? v : v + "-01"; VIEWS.register.update(); };
+    $("#newIn").onclick = () => openReceive(); $("#newOut").onclick = () => openPay();
+  },
+  update() {
+    const key = UI.regMode === "day" ? UI.regDate : UI.regDate.slice(0, 7);
+    const { ins, outs, tin, tout, cashIn, cashOut } = flows(key);
+    const cl = UI.regMode === "day" && S.closings.find(c => c.id === key);
+    $("#regStats").innerHTML = `<div class="stat"><b class="pos">${money(tin)}</b><span>Money in</span></div><div class="stat"><b class="neg">${money(tout)}</b><span>Money out</span></div>
+      <div class="stat"><b>${money(tin - tout)}</b><span>Net</span></div>${UI.regMode === "day" ? `<div class="stat" style="cursor:pointer" id="regClose"><b class="${cl ? (Math.abs(num(cl.diff)) < 0.005 ? "diff0" : "diffx") : ""}">${cl ? (Math.abs(num(cl.diff)) < 0.005 ? "Balanced" : (num(cl.diff) > 0 ? "Over " : "Short ") + money(Math.abs(num(cl.diff)))) : "Not closed"}</b><span>Cash closing${cl ? " · counted " + money(cl.counted) : ""}</span></div>` : `<div class="stat"><b>${money(cashIn - cashOut)}</b><span>Cash change</span></div>`}`;
+    if ($("#regClose")) $("#regClose").onclick = () => openClosing(key);
+    const OPEN = [];
+    const tbl = (rows, label) => {
+      const byM = {}; rows.forEach(r => byM[r.method || "Other"] = r2((byM[r.method || "Other"] || 0) + r.amount));
+      return `<div class="box"><h3>${label}<span class="money">${money(rows.reduce((s, x) => s + x.amount, 0))}</span></h3>
+      ${rows.length ? `<div class="tablewrap"><table><thead><tr>${UI.regMode === "month" ? "<th>Date</th>" : ""}<th>What</th><th>How</th><th class="n">Amount</th></tr></thead><tbody>${rows.map(r => { OPEN.push(r.open); return `<tr data-open="${OPEN.length - 1}" style="cursor:pointer">${UI.regMode === "month" ? `<td>${esc(shortDate(r.date))}</td>` : ""}<td>${esc(r.what)}</td><td>${esc(r.method || "")}</td><td class="n">${money(r.amount)}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="muted" style="font-size:13px">${Object.entries(byM).map(([k, v]) => `${esc(k)} ${money(v)}`).join(" · ")}</div>` : `<div class="muted">Nothing recorded${UI.regMode === "day" ? " for this day" : " this month"}.</div>`}</div>`;
+    };
+    $("#regBody").innerHTML = tbl(ins, "Money in") + tbl(outs, "Money out");
+    $$("[data-open]").forEach(tr => tr.onclick = () => OPEN[+tr.dataset.open]());
+  }
+};
+
+/* ---------- owner reports ---------- */
+function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function presetRange(k) {
+  const n = new Date(); const t = ymd(n);
+  if (k === "today") return [t, t];
+  if (k === "week") { const d = new Date(n); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [ymd(d), t]; }
+  if (k === "month") return [t.slice(0, 8) + "01", t];
+  if (k === "lastmonth") { const a = new Date(n.getFullYear(), n.getMonth() - 1, 1), b = new Date(n.getFullYear(), n.getMonth(), 0); return [ymd(a), ymd(b)]; }
+  if (k === "year") return [t.slice(0, 4) + "-01-01", t];
+  return [t, t];
+}
+UI.rep = "month"; [UI.from, UI.to] = presetRange("month");
+function csv(rows) { return rows.map(r => r.map(v => { const x = String(v ?? ""); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(",")).join("\r\n"); }
+async function saveCSV(name, rows) {
+  if (!downloads) { toast("Downloads aren't available here. Open the app in a browser or the Claude app."); return; }
+  try { const r = await downloads.save({ filename: name, data: new Blob(["﻿" + csv(rows)], { type: "text/csv" }) }); if (r && r.status === "saved") toast("Saved " + name); } catch (e) { if (e && e.code !== "cancelled" && e.code !== "declined") toast("The file wasn't saved."); }
+}
+VIEWS.reports = {
+  mount: () => (USER && !OWNER) ? `<div class="empty"><h3>Reports are for the owner</h3>Ask the owner to open this page on their phone or computer.</div>` : `
+    <div class="toolbar"><div class="chips" role="group" aria-label="Period">${[["today", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["year", "This year"]].map(([k, l]) => `<button class="chip" data-rp="${k}" aria-pressed="${UI.rep === k}">${l}</button>`).join("")}</div>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">From<input type="date" id="rFrom" value="${UI.from}" style="width:auto"></label><label class="f" style="flex-direction:row;align-items:center;gap:6px">To<input type="date" id="rTo" value="${UI.to}" style="width:auto"></label></div>
+    <div class="stats" id="rStats"></div><div class="inout" id="rBody"></div>
+    <div class="box section"><h3>Download for your accountant <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">CSV files open in Excel</span></h3><div class="row" id="rCsv">
+      <button class="btn small" data-csv="inv">Customer invoices</button><button class="btn small" data-csv="in">Money in</button><button class="btn small" data-csv="out">Money out</button><button class="btn small" data-csv="si">Supplier invoices</button><button class="btn small" data-csv="wo">Work orders</button><button class="btn small" data-csv="cl">Cash closings</button><button class="btn small" data-csv="void">Voided records</button></div></div>`,
+  bind() {
+    if (USER && !OWNER) return;
+    $$("[data-rp]").forEach(b => b.onclick = () => { UI.rep = b.dataset.rp; [UI.from, UI.to] = presetRange(UI.rep); $("#rFrom").value = UI.from; $("#rTo").value = UI.to; $$("[data-rp]").forEach(x => x.setAttribute("aria-pressed", x === b)); VIEWS.reports.update(); });
+    $("#rFrom").onchange = e => { UI.from = e.target.value || UI.from; UI.rep = ""; $$("[data-rp]").forEach(x => x.setAttribute("aria-pressed", false)); VIEWS.reports.update(); };
+    $("#rTo").onchange = e => { UI.to = e.target.value || UI.to; UI.rep = ""; $$("[data-rp]").forEach(x => x.setAttribute("aria-pressed", false)); VIEWS.reports.update(); };
+    $$("[data-csv]").forEach(b => b.onclick = () => VIEWS.reports.exportCSV(b.dataset.csv));
+  },
+  inRange(d) { return !!d && d >= UI.from && d <= UI.to; },
+  update() {
+    if (USER && !OWNER) { if (!$("#rStats")) return; mounted = null; renderView(); return; }
+    if (!$("#rStats")) { mounted = null; renderView(); return; }
+    const inR = d => this.inRange(d);
+    const invs = S.invoices.filter(i => inR(i.date)).map(i => ({ i, t: totals(i.lines, i.hstRate ?? S.shop.hstRate) }));
+    const sum = (a, f) => r2(a.reduce((x, y) => x + f(y), 0));
+    const sales = { n: invs.length, parts: sum(invs, x => x.t.parts), labour: sum(invs, x => x.t.labour), other: sum(invs, x => x.t.other), sub: sum(invs, x => x.t.sub), hst: sum(invs, x => x.t.hst), total: sum(invs, x => x.t.total) };
+    const fleetSales = sum(invs.filter(x => x.i.kind === "fleet"), x => x.t.sub);
+    const sis = S.supplierInvoices.filter(x => inR(x.date));
+    const hstPaid = r2(sum(sis, x => num(x.hst)) + sum(S.entries.filter(e => e.dir === "out" && inR(e.date)), e => num(e.hst)));
+    const f = flows(inR);
+    const costLines = invs.flatMap(x => (x.i.lines || []).filter(l => l.type === "part" && l.cost != null && l.cost !== ""));
+    const pCharged = sum(costLines, l => num(l.qty) * num(l.price)), pCost = sum(costLines, l => num(l.qty) * num(l.cost));
+    const custOwe = sum(S.invoices.filter(i => i.kind !== "fleet").map(invState), s => s.status !== "paid" ? s.bal : 0);
+    const fleetOwe = sum(S.invoices.filter(i => i.kind === "fleet").map(invState), s => s.status !== "paid" ? s.bal : 0);
+    const supOwe = sum(S.supplierInvoices.filter(x => !x.paid), x => num(x.total));
+    $("#rStats").innerHTML = `<div class="stat"><b>${money(sales.sub)}</b><span>Sales before HST · ${sales.n} invoices</span></div><div class="stat"><b class="pos">${money(f.tin)}</b><span>Money in</span></div>
+      <div class="stat"><b class="neg">${money(f.tout)}</b><span>Money out</span></div><div class="stat"><b>${money(f.tin - f.tout)}</b><span>Net money movement</span></div>`;
+    const byKey = (rows, k) => { const m = {}; rows.forEach(r => { const key = r[k] || "Other"; m[key] = r2((m[key] || 0) + r.amount); }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+    const tbl = (title, rows, total) => `<div class="box"><h3>${title}</h3>${rows.length ? `<div class="tablewrap"><table><tbody>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${typeof v === "number" ? money(v) : v}</td></tr>`).join("")}</tbody>${total != null ? `<tfoot><tr><td>Total</td><td class="n">${money(total)}</td></tr></tfoot>` : ""}</table></div>` : `<div class="muted">Nothing in this period.</div>`}</div>`;
+    const cls = S.closings.filter(c => inR(c.id)).sort((a, b) => a.id.localeCompare(b.id));
+    const voids = VOIDABLE.flatMap(c => (VOIDED[c] || []).filter(x => inR((x.voidedAt || "").slice(0, 10))).map(x => ({ c, x })));
+    $("#rBody").innerHTML =
+      tbl("Sales (invoices dated in period)", [["Parts", sales.parts], ["Labour", sales.labour], ...(sales.other ? [["Other charges", sales.other]] : []), ["Subtotal", sales.sub], ["HST collected", sales.hst], ["Total invoiced", sales.total], ["of which fleet (before HST)", fleetSales]]) +
+      tbl("HST", [["HST collected on invoices", sales.hst], ["HST paid on supplier invoices", hstPaid], ["Difference (collected − paid)", r2(sales.hst - hstPaid)]]) +
+      tbl("Money in by method", byKey(f.ins, "method"), f.tin) +
+      tbl("Money out by type", byKey(f.outs, "sub"), f.tout) +
+      tbl("Money out by method", byKey(f.outs, "method"), f.tout) +
+      tbl("Parts margin (parts pulled from supplier invoices)", costLines.length ? [["Parts charged", pCharged], ["Parts cost", pCost], ["Margin", r2(pCharged - pCost)]] : []) +
+      (() => { const took = r2(f.outs.filter(x => x.sub === "Owner took cash").reduce((a, x) => a + x.amount, 0)); const paidFrom = byKey(f.fromOwner, "sub"); const spent = r2(f.fromOwner.reduce((a, x) => a + x.amount, 0));
+        return tbl("Owner's cash", [["Taken from the drawer", took], ...paidFrom.map(([k, v]) => ["Paid from it: " + k, v]), ["Owner kept", r2(took - spent)]]); })() +
+      tbl("Wages and advances (from drawer or owner's cash)", byKey([...f.outs, ...f.fromOwner].filter(x => /wage|salar|advance/i.test(x.sub)), "what")) +
+      tbl("Owed right now", [["Walk-in customers owe us", custOwe], ["Fleets owe us", fleetOwe], ["We owe suppliers", supOwe]]) +
+      `<div class="box"><h3>Cash closings</h3>${cls.length ? `<div class="tablewrap"><table><thead><tr><th>Day</th><th class="n">Expected</th><th class="n">Counted</th><th class="n">Diff</th></tr></thead><tbody>${cls.map(c => `<tr><td>${esc(shortDate(c.id))}${(c.history || []).length ? " *" : ""}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n ${Math.abs(num(c.diff)) < 0.005 ? "diff0" : "diffx"}">${money(c.diff)}</td></tr>`).join("")}</tbody></table></div><div class="muted" style="font-size:12.5px">* changed after it was first submitted</div>` : `<div class="muted">No closings in this period.</div>`}</div>` +
+      `<div class="box"><h3>Voided records</h3>${voids.length ? `<div class="list">${voids.map(({ c, x }) => `<div class="card" style="cursor:default"><div class="main"><div class="t">${c === "invoices" ? "INV-" + esc(x.number) + " · " + esc(x.billTo?.name || "") : c === "supplierInvoices" ? esc(x.supplierName) + " #" + esc(x.invoiceNo || "") : esc([x.party, x.desc].filter(Boolean).join(" · ") || x.category || "Entry")}</div><div class="s">Voided ${esc(shortDate((x.voidedAt || "").slice(0, 10)))}${nameOf(x.voidedBy) ? " by " + esc(nameOf(x.voidedBy)) : ""} · ${esc(x.voidReason || "")}</div></div><div class="r"><b>${money(c === "invoices" ? totals(x.lines, x.hstRate).total : x.total ?? x.amount)}</b></div></div>`).join("")}</div>` : `<div class="muted">Nothing voided in this period.</div>`}</div>`;
+  },
+  exportCSV(kind) {
+    const inR = d => this.inRange(d); const tag = `${UI.from}_to_${UI.to}`; const f = flows(inR);
+    const who = id => nameOf(id);
+    if (kind === "inv") return saveCSV(`invoices_${tag}.csv`, [["Invoice", "Date", "Type", "Bill to", "Vehicle", "Work order", "Parts", "Labour", "Other", "Subtotal", "HST", "Total", "Paid", "Balance", "Status"],
+      ...S.invoices.filter(i => inR(i.date)).sort((a, b) => a.number - b.number).map(i => { const s = invState(i); return ["INV-" + i.number, i.date, i.kind === "fleet" ? "Fleet" : "Walk-in", i.billTo?.name, vehLabel(i.vehicle), i.workOrderNo ? "WO-" + i.workOrderNo : "", s.parts, s.labour, s.other, s.sub, s.hst, s.total, s.paid, s.bal, STATUS_LABEL[s.status]]; })]);
+    if (kind === "in") return saveCSV(`money_in_${tag}.csv`, [["Date", "Time", "What", "Type", "Method", "Amount", "Entered by"], ...f.ins.map(r => [r.date, timeOf(r.at), r.what, r.sub, r.method, r.amount, who(r.by)])]);
+    if (kind === "out") return saveCSV(`money_out_${tag}.csv`, [["Date", "Time", "What", "Type", "Method", "Amount", "Entered by"], ...f.outs.map(r => [r.date, timeOf(r.at), r.what, r.sub, r.method, r.amount, who(r.by)])]);
+    if (kind === "si") return saveCSV(`supplier_invoices_${tag}.csv`, [["Date", "Supplier", "Invoice #", "Credit", "Subtotal", "HST", "Total", "Paid", "Paid date", "Method", "Reference", "Work order"],
+      ...S.supplierInvoices.filter(x => inR(x.date)).sort((a, b) => (a.date || "").localeCompare(b.date || "")).map(x => [x.date, x.supplierName, x.invoiceNo, x.credit ? "Yes" : "", x.subtotal, x.hst, x.total, x.paid ? "Yes" : "No", x.paidDate, x.method, x.ref, x.workOrderId ? "WO-" + (byId("workorders", x.workOrderId)?.number || "") : ""])]);
+    if (kind === "wo") return saveCSV(`work_orders_${tag}.csv`, [["Work order", "Date in", "Date out", "Type", "Customer / fleet", "Vehicle", "VIN", "Work requested", "Status", "Total", "Invoice"],
+      ...S.workorders.filter(w => inR(w.dateIn) || inR(w.dateOut)).sort((a, b) => a.number - b.number).map(w => ["WO-" + w.number, w.dateIn, w.dateOut, w.kind === "fleet" ? "Fleet" : "Walk-in", woWho(w), vehLabel(w.vehicle), w.vehicle?.vin, w.complaint, STATUS_LABEL[w.status] || w.status, totals(w.lines, S.shop.hstRate).total, w.invoiceId ? "INV-" + (byId("invoices", w.invoiceId)?.number || "") : ""])]);
+    if (kind === "cl") return saveCSV(`cash_closings_${tag}.csv`, [["Day", "Opening", "Cash in", "Cash out", "Expected", "Counted", "Difference", "Notes", "Closed by"], ...S.closings.filter(c => inR(c.id)).sort((a, b) => a.id.localeCompare(b.id)).map(c => [c.id, c.opening, c.cashIn, c.cashOut, c.expected, c.counted, c.diff, c.notes, who(c.closedBy)])]);
+    if (kind === "void") return saveCSV(`voided_${tag}.csv`, [["Voided on", "Record", "Amount", "Reason", "Voided by"], ...VOIDABLE.flatMap(c => (VOIDED[c] || []).filter(x => inR((x.voidedAt || "").slice(0, 10))).map(x => [(x.voidedAt || "").slice(0, 10), c === "invoices" ? "Invoice INV-" + x.number : c === "supplierInvoices" ? "Supplier " + x.supplierName + " #" + (x.invoiceNo || "") : "Entry " + (x.party || x.desc || x.category || ""), c === "invoices" ? totals(x.lines, x.hstRate).total : x.total ?? x.amount, x.voidReason, who(x.voidedBy)]))]);
+  }
+};
+
+VIEWS["shop-settings"] = {
+  mount: () => `<div class="box" style="max-width:720px"><h3>Shop details on invoices</h3>
+    <div class="grid">
+      <div class="f full"><span>Logo on invoices</span><div class="row" style="align-items:center;gap:12px;margin-top:4px"><div id="logoPrev" style="min-height:48px;display:flex;align-items:center"></div><label class="btn small" style="cursor:pointer">Choose logo<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden></label><button class="btn small" id="logoDel" type="button" hidden>Remove</button></div><div class="muted" style="font-size:13px;margin-top:4px">A PNG with a clear background looks best. It shows at the top of invoices and fleet statements.</div></div>
+      <label class="f full">Shop name<input type="text" id="s_name"></label>
+      <label class="f full">Address<textarea id="s_address" rows="2"></textarea></label>
+      <label class="f">Phone<input type="tel" id="s_phone"></label>
+      <label class="f">Email<input type="email" id="s_email"></label>
+      <label class="f">HST number<input type="text" id="s_hstNumber" placeholder="Add when you have it"></label>
+      <label class="f">HST rate %<input type="number" inputmode="decimal" step="0.01" id="s_hstRate"></label>
+      <label class="f">Parts markup % (when pulling parts from supplier invoices)<input type="number" inputmode="decimal" step="0.1" id="s_partsMarkup"></label>
+      <label class="f">Fleet payment terms<input type="text" id="s_fleetTerms"></label>
+      <label class="f full">Note at bottom of invoices<textarea id="s_footer" rows="2"></textarea></label>
+    </div><div class="row"><button class="btn primary" id="saveShop">Save shop details</button></div></div>
+    <div class="box" style="max-width:720px;margin-top:14px"><h3>Install the app</h3>
+      <div><b>Computer:</b> <span id="deskInstall" class="muted">Open this page in the Claude desktop app, then choose Install as app from the page's menu. It gets its own window and icon.</span></div>
+      <div><b>Manager's phone:</b> <span class="muted">Open the link in the Claude app and pin it, so it's one tap away. Or open the link in Safari or Chrome and choose Share, then Add to Home Screen. The Take picture button on supplier invoices opens the phone's camera.</span></div></div>
+    <div class="box" style="max-width:720px;margin-top:14px"><h3>Who can use this app</h3><div class="muted">Share this app with your manager from the Share button and give them <b>Editor</b> access. They'll see and change the same work orders, invoices and payments as you, on their own phone or computer. Anyone you don't share it with can't open it.</div></div>`,
+  bind() {
+    $("#saveShop").onclick = async () => {
+      const d = { ...S.shop };
+      for (const k of Object.keys(DEFAULT_SHOP)) { const el = $("#s_" + k); if (el) d[k] = el.type === "number" ? num(el.value) : el.value.trim(); }
+      try { await save("settings", "shop", d); toast("Shop details saved"); } catch (e) { }
+    };
+    $("#logoFile").onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      try {
+        const lg = await makeLogo(f);
+        await save("settings", "shop", { ...S.shop, ...lg }); toast("Logo saved");
+      } catch (err) { toast("That picture couldn't be used. Try a PNG or JPG."); }
+    };
+    $("#logoDel").onclick = async () => { try { await save("settings", "shop", { ...S.shop, logo: "", logoW: 0, logoH: 0 }); toast("Logo removed"); } catch (e) { } };
+    this.fill();
+  },
+  fill() {
+    const di = $("#deskInstall");
+    if (di && DESK_STATE === "available") { di.innerHTML = `<button class="btn primary small" id="deskBtn">Install on this computer</button>`; $("#deskBtn").onclick = async () => { try { const r = await DESK.install.request(); toast(r === "installed" ? "Installing. Look for Alpha Garage Register in your apps." : "Not installed"); } catch (e) { toast("Couldn't install here"); } }; }
+    else if (di && DESK_STATE === "installed") di.textContent = "Installed on this computer.";
+    for (const k of Object.keys(DEFAULT_SHOP)) { const el = $("#s_" + k); if (el) el.value = S.shop[k] ?? ""; }
+    const lp = $("#logoPrev"); if (lp) { lp.innerHTML = S.shop.logo ? `<img src="${S.shop.logo}" alt="Shop logo" style="max-height:56px;max-width:180px;background:#fff;border-radius:6px;padding:4px">` : `<span class="muted">No logo yet</span>`; $("#logoDel").hidden = !S.shop.logo; }
+    this.filled = true; },
+  update() { if (!$("#view").contains(document.activeElement) || !this.filled) this.fill(); }
+};
+
+/* ---------- sheets ---------- */
+let sheet = null;
+function openSheet({ title, body, foot, bind, refresh }) {
+  sheet = { refresh };
+  $("#sheetRoot").innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+    <div class="sh"><h2 id="shTitle">${title}</h2><button class="iconbtn" id="shClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sb">${body}</div>${foot ? `<div class="sf">${foot}</div>` : ""}</div></div>`;
+  document.body.style.overflow = "hidden";
+  $("#shClose").onclick = closeSheet;
+  $("#scrim").addEventListener("mousedown", e => { if (e.target.id === "scrim") closeSheet(); });
+  bind && bind($("#sheetRoot"));
+  refresh && refresh();
+}
+function closeSheet() { $("#sheetRoot").innerHTML = ""; sheet = null; document.body.style.overflow = ""; }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheet(); });
+function sheetRefresh() { sheet && sheet.refresh && sheet.refresh(); }
+function armVoid(btn, fn, what) {
+  btn.textContent = "Void" + (what ? " " + what : "");
+  btn.onclick = () => {
+    const box = btn.parentElement; let inp = $("#voidWhy", box);
+    if (!inp) { inp = document.createElement("input"); inp.type = "text"; inp.id = "voidWhy"; inp.placeholder = "Why? (required)"; inp.style.maxWidth = "220px"; box.insertBefore(inp, btn); btn.textContent = "Confirm void"; btn.classList.add("armed"); inp.focus(); return; }
+    const why = inp.value.trim(); if (!why) { toast("Say why it's being voided"); inp.focus(); return; }
+    fn(why);
+  };
+}
+const voidStamp = why => ({ void: true, voidReason: why, voidedAt: new Date().toISOString(), voidedBy: ME });
+function armDelete(btn, fn) { btn.onclick = () => { if (btn.classList.contains("armed")) { fn(); return; } btn.classList.add("armed"); const t = btn.textContent; btn.textContent = "Tap again to delete"; setTimeout(() => { btn.classList.remove("armed"); btn.textContent = t; }, 3500); }; }
+const methodOpts = sel => METHODS.map(m => `<option ${m === sel ? "selected" : ""}>${m}</option>`).join("");
+
+/* line editor shared by work orders and invoices */
+function linesEditor(lines, readOnly) {
+  return `<div class="linehead"><span>Type</span><span>Description</span><span class="r">Qty / hrs</span><span class="r">Price / rate</span><span class="r">Amount</span><span></span></div>
+  <div class="lines" id="lines">${lines.map((l, i) => `<div class="line" data-i="${i}">
+    <select class="ltype" data-k="type" ${readOnly ? "disabled" : ""} aria-label="Type"><option value="part" ${l.type === "part" ? "selected" : ""}>Part</option><option value="labour" ${l.type === "labour" ? "selected" : ""}>Labour</option><option value="other" ${l.type === "other" ? "selected" : ""}>Other</option></select>
+    <input class="desc" type="text" data-k="desc" value="${esc(l.desc)}" placeholder="${l.type === "labour" ? "Work done" : "Part / description"}" ${readOnly ? "disabled" : ""} aria-label="Description">
+    <input type="number" inputmode="decimal" step="0.01" data-k="qty" value="${esc(l.qty)}" ${readOnly ? "disabled" : ""} aria-label="Quantity or hours" style="text-align:right">
+    <input type="number" inputmode="decimal" step="0.01" data-k="price" value="${esc(l.price)}" ${readOnly ? "disabled" : ""} aria-label="Price or rate" style="text-align:right">
+    <span class="amt">${money(num(l.qty) * num(l.price))}</span>
+    ${readOnly ? "<span></span>" : `<button class="x" data-del="${i}" aria-label="Remove line">×</button>`}</div>`).join("")}</div>
+  ${readOnly ? "" : `<div class="row"><button class="btn small" data-add="part">+ Part</button><button class="btn small" data-add="labour">+ Labour</button><button class="btn small" data-add="other">+ Other charge</button></div>`}`;
+}
+function bindLines(root, getLines, onChange) {
+  const draw = () => { $("#linesBox", root).innerHTML = linesEditor(getLines()); wire(); onChange(); };
+  const wire = () => {
+    $$("#lines .line", root).forEach(row => {
+      const i = +row.dataset.i;
+      $$("[data-k]", row).forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
+        const l = getLines()[i]; l[inp.dataset.k] = inp.type === "number" ? inp.value : inp.value;
+        $(".amt", row).textContent = money(num(l.qty) * num(l.price)); onChange();
+      }));
+    });
+    $$("[data-del]", root).forEach(b => b.onclick = () => { getLines().splice(+b.dataset.del, 1); draw(); });
+    $$("[data-add]", root).forEach(b => b.onclick = () => { const t = b.dataset.add; getLines().push({ type: t, desc: "", qty: 1, price: "" }); draw(); const ins = $$("#lines .desc", root); ins[ins.length - 1]?.focus(); });
+  };
+  wire();
+  return draw;
+}
+function totalsHTML(t, rate, extra = "") {
+  return `<div class="totals"><span class="muted">Parts</span><span>${money(t.parts)}</span><span class="muted">Labour</span><span>${money(t.labour)}</span>${t.other ? `<span class="muted">Other</span><span>${money(t.other)}</span>` : ""}
+  <span class="muted">Subtotal</span><span>${money(t.sub)}</span><span class="muted">HST ${esc(num(rate))}%</span><span>${money(t.hst)}</span><span class="gt">Total</span><span class="gt">${money(t.total)}</span>${extra}</div>`;
+}
+const cleanLines = ls => ls.filter(l => (l.desc || "").trim() || num(l.price)).map(l => ({ ...l, qty: num(l.qty), price: num(l.price), desc: (l.desc || "").trim() }));
+
+/* ---------- work order sheet ---------- */
+function openWO(id, preset) {
+  const existing = id && byId("workorders", id);
+  const d = existing ? clone(existing) : { id: newId("workorders"), number: nextNo("workorders", 1001), status: "open", kind: "walkin", dateIn: today(), customer: { name: "", phone: "" }, vehicle: {}, lines: [], complaint: "", notes: "", ...(preset || {}) };
+  d.lines ||= []; d.vehicle ||= {}; d.customer ||= {};
+  const locked = !!d.invoiceId;
+  const vf = (k, l, attrs = "") => `<label class="f">${l}<input type="text" data-v="${k}" value="${esc(d.vehicle[k] || "")}" ${attrs}></label>`;
+  const body = `
+    <div class="box"><h3>Customer & vehicle <div class="seg" role="group" aria-label="Customer type"><button data-kind="walkin" aria-pressed="${d.kind !== "fleet"}">Walk-in</button><button data-kind="fleet" aria-pressed="${d.kind === "fleet"}">Fleet</button></div></h3>
+      <div id="custBox"></div>
+      <div class="grid g3">${vf("year", "Year", 'inputmode="numeric"')}${vf("make", "Make")}${vf("model", "Model")}${vf("plate", "Plate", 'list="plates"')}</div>
+      <details class="more" ${d.vehicle.vin || d.vehicle.odometer ? "open" : ""}><summary>More: VIN, odometer</summary><div class="grid g3">${vf("vin", "VIN")}${vf("odometer", "Odometer (km)", 'inputmode="numeric"')}</div></details>
+      <datalist id="plates">${[...new Set(S.workorders.map(w => w.vehicle?.plate).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+    </div>
+    <div class="box"><h3>Job</h3><div class="grid">
+      <label class="f">Date in<input type="date" id="wDateIn" value="${esc(d.dateIn || "")}"></label>
+      <label class="f">Status<select id="wStatus" ${locked ? "disabled" : ""}>${[["open", "Open"], ["progress", "In progress"], ["waiting", "Waiting parts"], ["done", "Completed"]].map(([k, l]) => `<option value="${k}" ${d.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="f full">Customer concern / work requested<textarea id="wComplaint">${esc(d.complaint || "")}</textarea></label>
+    </div></div>
+    <div class="box"><h3>Parts & labour ${locked ? `<span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">Invoiced. Make changes on the invoice.</span>` : ""}</h3><div id="linesBox">${linesEditor(d.lines, locked)}</div><div id="woTotals"></div></div>
+    <div class="box"><h3>Supplier invoices for this job</h3><div id="woSI"></div></div>
+    <div class="box"><h3>Money already received for this job</h3><div id="woPaid"></div></div>
+    <div class="box"><h3>Previous visits</h3><div id="woHist"></div></div>
+    <div class="box"><h3>Notes</h3><textarea id="wNotes" placeholder="Internal notes (not printed)">${esc(d.notes || "")}</textarea></div>`;
+  const foot = `<div class="left">${existing && !locked ? `<button class="btn danger" id="wDel">Delete</button>` : ""}</div>
+    <button class="btn" id="wCancel">Close</button>
+    <button class="btn ${locked ? "" : ""}" id="wSave">Save</button>
+    ${existing && d.status === "done" ? `<button class="btn" id="wReopen">Reopen</button><button class="btn" id="wBack">Comeback job</button>` : ""}
+    ${locked ? `<button class="btn primary" id="wInv">Open invoice</button>` : `<button class="btn good" id="wDone">Complete & create invoice</button>`}`;
+  openSheet({
+    title: `WO-${esc(d.number)}${existing ? "" : " · new"}`, body, foot,
+    bind(root) {
+      const drawCust = () => {
+        $("#custBox", root).innerHTML = d.kind === "fleet" ? `<div class="grid">
+          <label class="f">Fleet company<select id="wFleet"><option value="">Choose…</option>${S.fleets.map(f => `<option value="${esc(f.id)}" ${f.id === d.fleetId ? "selected" : ""}>${esc(f.name)}</option>`).join("")}</select></label>
+          <label class="f">Van<select id="wVan"><option value="">${d.fleetId ? "Choose van or type details below" : "Pick a fleet first"}</option>${S.vehicles.filter(v => v.fleetId === d.fleetId).sort((a, b) => String(a.unit || "").localeCompare(String(b.unit || ""), undefined, { numeric: true })).map(v => `<option value="${esc(v.id)}" ${v.id === d.vehicleId ? "selected" : ""}>${esc(vehLabel(v))}</option>`).join("")}</select></label>
+          <label class="f">Unit #<input type="text" data-v="unit" value="${esc(d.vehicle.unit || "")}"></label>
+          <label class="f">Fleet PO / reference<input type="text" id="wPO" value="${esc(d.po || "")}"></label></div>
+          ${S.fleets.length ? "" : `<div class="muted">No fleets yet. Add them on the Fleets tab.</div>`}` :
+          `<div class="grid"><label class="f">Customer name<input type="text" id="wCName" value="${esc(d.customer.name || "")}"></label>
+           <label class="f">Phone<input type="tel" id="wCPhone" value="${esc(d.customer.phone || "")}"></label></div>`;
+        if (d.kind === "fleet") {
+          $("#wFleet", root).onchange = e => { d.fleetId = e.target.value; d.vehicleId = ""; drawCust(); };
+          $("#wVan", root).onchange = e => { d.vehicleId = e.target.value; const v = byId("vehicles", d.vehicleId); if (v) { d.vehicle = { ...d.vehicle, unit: v.unit || "", year: v.year || "", make: v.make || "", model: v.model || "", plate: v.plate || "", vin: v.vin || "" }; $$("[data-v]", root).forEach(i => i.value = d.vehicle[i.dataset.v] || ""); } };
+          $("#wPO", root).oninput = e => d.po = e.target.value;
+        } else {
+          $("#wCName", root).oninput = e => d.customer.name = e.target.value;
+          $("#wCPhone", root).oninput = e => d.customer.phone = e.target.value;
+        }
+        $$("#custBox [data-v]", root).forEach(i => i.oninput = () => d.vehicle[i.dataset.v] = i.value);
+      };
+      drawCust();
+      $$("[data-kind]", root).forEach(b => b.onclick = () => { if (locked) return; d.kind = b.dataset.kind; $$("[data-kind]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); drawCust(); });
+      $$(".grid.g3 [data-v]", root).forEach(i => i.oninput = () => {
+        d.vehicle[i.dataset.v] = i.value;
+        if (i.dataset.v === "plate" && !existing && d.kind === "walkin") { const prev = S.workorders.slice().sort((a, b) => b.number - a.number).find(w => w.vehicle?.plate && w.vehicle.plate.toLowerCase() === i.value.trim().toLowerCase()); if (prev) { d.vehicle = { ...prev.vehicle, odometer: d.vehicle.odometer || "" }; d.customer = { ...(prev.customer || {}) }; $$(".grid.g3 [data-v]", root).forEach(x => x.value = d.vehicle[x.dataset.v] || ""); drawCust(); toast("Filled from last visit"); } }
+      });
+      $("#wDateIn", root).oninput = e => d.dateIn = e.target.value;
+      $("#wStatus", root).onchange = e => d.status = e.target.value;
+      $("#wComplaint", root).oninput = e => d.complaint = e.target.value;
+      $("#wNotes", root).oninput = e => d.notes = e.target.value;
+      const showT = () => { $("#woTotals", root).innerHTML = totalsHTML(totals(d.lines, S.shop.hstRate), S.shop.hstRate); };
+      const redrawLines = locked ? null : bindLines(root, () => d.lines, showT);
+      showT();
+      sheet.drawSI = () => {
+        const sis = S.supplierInvoices.filter(x => x.workOrderId === d.id);
+        $("#woSI", root).innerHTML = (sis.length ? `<div class="list">${sis.map(x => {
+          const pulled = d.lines.some(l => l.src && l.src.startsWith(x.id + ":"));
+          return `<div class="card" style="cursor:default"><div class="main"><div class="t">${esc(x.supplierName)} <span class="muted" style="font-weight:400">#${esc(x.invoiceNo || "")} · ${esc(shortDate(x.date))}</span></div>
+          <div class="s">${(x.items || []).length ? esc(x.items.map(it => it.desc).filter(Boolean).join(", ")) : "No part lines entered"} · cost ${money(x.subtotal ?? x.total)}</div></div>
+          <div class="r">${locked ? "" : `<button class="btn small" data-pull="${esc(x.id)}" ${pulled ? "disabled" : ""}>${pulled ? "Parts added" : "Add parts to job"}</button>`}<button class="btn small" data-opensi="${esc(x.id)}">View</button></div></div>`;
+        }).join("")}</div>` : `<div class="muted">None linked yet.</div>`) + `<div class="row" style="margin-top:8px"><button class="btn small" id="wAddSI">+ Add supplier invoice for this job</button></div>`;
+        $$("[data-pull]", root).forEach(b => b.onclick = () => {
+          const x = byId("supplierInvoices", b.dataset.pull); const mk = 1 + num(S.shop.partsMarkup) / 100;
+          const items = (x.items || []).filter(it => (it.desc || "").trim() || num(it.cost));
+          if (items.length) items.forEach((it, k) => d.lines.push({ type: "part", desc: [it.partNo, it.desc].filter(Boolean).join(" "), qty: num(it.qty) || 1, price: r2(num(it.cost) * mk), cost: num(it.cost), src: x.id + ":" + k }));
+          else d.lines.push({ type: "part", desc: `Parts (${x.supplierName} #${x.invoiceNo || ""})`, qty: 1, price: r2(num(x.subtotal ?? x.total) * mk), cost: num(x.subtotal ?? x.total), src: x.id + ":all" });
+          redrawLines && redrawLines(); sheet.drawSI(); toast("Parts added. Check the prices before completing.");
+        });
+        $$("[data-opensi]", root).forEach(b => b.onclick = async () => { await doSave(true); openSI(b.dataset.opensi); });
+        $("#wAddSI", root).onclick = async () => { if (await doSave(true)) openSI(null, d.id); };
+        const inv = d.invoiceId && byId("invoices", d.invoiceId);
+        const got = inv ? (inv.payments || []).filter(p => !p.void) : S.entries.filter(e => e.dir === "in" && !e.void && e.workOrderId === d.id);
+        $("#woPaid", root).innerHTML = (got.length ? `<div class="tablewrap"><table><tbody>${got.map(p => `<tr><td>${esc(shortDate(p.date))}</td><td>${esc(p.method)}</td><td class="n">${money(p.amount)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">Nothing yet.</div>`)
+          + `<div class="muted" style="font-size:13px">${inv ? "Payments are on invoice INV-" + esc(inv.number) + "." : "Cash taken before the job is finished goes here (Receive money, pick this work order). It's counted once in today's cash, and comes off the invoice when you complete the job."}</div>`;
+      };
+      sheet.drawSI();
+      const collect = () => { d.lines = cleanLines(d.lines); if (d.kind !== "fleet") { d.fleetId = ""; d.vehicleId = ""; } };
+      const valid = () => {
+        if (d.kind === "fleet" && !d.fleetId) { toast("Choose the fleet company"); return false; }
+        if (d.kind !== "fleet" && !(d.customer.name || "").trim() && !(d.vehicle.plate || "").trim()) { toast("Add a customer name or plate"); return false; }
+        return true;
+      };
+      async function doSave(quiet) {
+        if (!valid()) return false; collect();
+        if (d.kind === "fleet" && !d.vehicleId && (d.vehicle.unit || d.vehicle.plate)) {
+          const vid = newId("vehicles"); const v = { fleetId: d.fleetId, unit: d.vehicle.unit || "", year: d.vehicle.year || "", make: d.vehicle.make || "", model: d.vehicle.model || "", plate: d.vehicle.plate || "", vin: d.vehicle.vin || "" };
+          try { await save("vehicles", vid, v); d.vehicleId = vid; } catch (e) { return false; }
+        }
+        const { id: _i, ...data } = d;
+        try { await save("workorders", d.id, data); if (!quiet) toast("Work order saved"); return true; } catch (e) { return false; }
+      }
+      $("#wSave", root).onclick = async () => { if (await doSave()) closeSheet(); };
+      $("#wCancel", root).onclick = closeSheet;
+      if ($("#wDel", root)) armDelete($("#wDel", root), async () => { await remove("workorders", d.id); closeSheet(); toast("Work order deleted"); });
+      if ($("#wInv", root)) $("#wInv", root).onclick = () => openInvoice(d.invoiceId);
+      if ($("#wReopen", root)) $("#wReopen", root).onclick = async () => { d.status = "progress"; if (await doSave(true)) { toast(`WO-${d.number} reopened`); openWO(d.id); } };
+      if ($("#wBack", root)) $("#wBack", root).onclick = () => openWO(null, { kind: d.kind, fleetId: d.fleetId || "", vehicleId: d.vehicleId || "", customer: { ...d.customer }, vehicle: { ...d.vehicle, odometer: "" }, comebackOf: d.id, comebackNo: d.number, complaint: `Comeback from WO-${d.number}: ` });
+      const drawHist = () => {
+        const v = d.vehicle || {}; const key = w => (d.vehicleId && w.vehicleId === d.vehicleId) || (v.plate && (w.vehicle?.plate || "").toLowerCase() === v.plate.toLowerCase()) || (v.vin && w.vehicle?.vin === v.vin) || (d.kind === "fleet" && v.unit && w.fleetId === d.fleetId && String(w.vehicle?.unit || "") === String(v.unit));
+        const hist = S.workorders.filter(w => w.id !== d.id && key(w)).sort((a, b) => (b.number || 0) - (a.number || 0));
+        $("#woHist", root).innerHTML = (d.comebackOf ? `<div class="banner" style="margin:0">Comeback from WO-${esc(d.comebackNo || "")}. Check whether this should be charged.</div>` : "") + (hist.length ? `<div class="list">${hist.map(w => `<button class="card" data-hist="${esc(w.id)}"><div class="main"><div class="t"><span class="id">WO-${esc(w.number)}</span>${esc(shortDate(w.dateIn))}</div><div class="s">${esc((w.complaint || "").slice(0, 90))}</div></div><div class="r">${pill(w.status || "open")}<b>${money(totals(w.lines, S.shop.hstRate).total)}</b></div></button>`).join("")}</div>` : `<div class="muted">${v.plate || v.vin || v.unit ? "First visit for this vehicle." : "Enter the plate, VIN or unit # to see past visits."}</div>`);
+        $$("[data-hist]", root).forEach(b => b.onclick = () => openWO(b.dataset.hist));
+      };
+      drawHist(); $$("[data-v]", root).forEach(i => i.addEventListener("change", drawHist));
+      if ($("#wDone", root)) $("#wDone", root).onclick = async () => {
+        collect();
+        if (!d.lines.length) { toast("Add parts or labour before completing"); return; }
+        if (!valid()) return;
+        d.status = "done"; d.dateOut = today();
+        const invId = newId("invoices"); d.invoiceId = invId;
+        if (!(await doSave(true))) { d.status = "open"; d.invoiceId = ""; return; }
+        const f = d.kind === "fleet" ? byId("fleets", d.fleetId) : null;
+        const inv = {
+          number: nextNo("invoices", 1001), date: today(), kind: d.kind, fleetId: d.fleetId || "", workOrderId: d.id, workOrderNo: d.number,
+          billTo: f ? { name: f.name, contact: f.contact || "", phone: f.phone || "", email: f.email || "", address: f.address || "" } : { name: d.customer.name || "", phone: d.customer.phone || "", email: "", address: "" },
+          vehicle: { ...d.vehicle }, po: d.po || "", lines: clone(d.lines), hstRate: num(S.shop.hstRate), payments: [],
+          terms: d.kind === "fleet" ? (f?.terms || S.shop.fleetTerms || "") : "Due on pickup", notes: d.complaint ? "Work requested: " + d.complaint : ""
+        };
+        inv.payments = S.entries.filter(e => e.dir === "in" && !e.void && e.workOrderId === d.id).map(e => ({ date: e.date, method: e.method, amount: num(e.amount), ref: e.ref || "", at: e.createdAt || "", by: e.createdBy || "", entryId: e.id }));
+        try { await save("invoices", invId, inv); toast(`INV-${inv.number} created`); if (d.kind === "fleet") openInvoice(invId, inv); else openTakePayment(invId, inv); } catch (e) { }
+      };
+    },
+    refresh() { sheet.drawSI && sheet.drawSI(); }
+  });
+}
+
+/* ---------- invoice sheet ---------- */
+function openInvoice(id, fresh) {
+  const existing = id && (byId("invoices", id) || fresh);
+  const d = existing ? clone(existing) : { number: nextNo("invoices", 1001), date: today(), kind: "walkin", billTo: { name: "" }, vehicle: {}, lines: [], hstRate: num(S.shop.hstRate), payments: [], terms: "Due on pickup", notes: "" };
+  d.id = id || newId("invoices"); d.lines ||= []; d.payments ||= []; d.billTo ||= {}; d.vehicle ||= {};
+  const bt = (k, l, t = "text") => `<label class="f">${l}<input type="${t}" data-b="${k}" value="${esc(d.billTo[k] || "")}"></label>`;
+  const vv = (k, l) => `<label class="f">${l}<input type="text" data-vv="${k}" value="${esc(d.vehicle[k] || "")}"></label>`;
+  const body = `
+    <div class="box"><h3>Invoice</h3><div class="grid g3">
+      <label class="f">Invoice date<input type="date" id="iDate" value="${esc(d.date)}"></label>
+      <label class="f">Terms<input type="text" id="iTerms" value="${esc(d.terms || "")}"></label>
+      <label class="f">PO / reference<input type="text" id="iPO" value="${esc(d.po || "")}"></label></div>
+      ${d.workOrderId ? `<div class="muted" style="font-size:13px">From work order WO-${esc(d.workOrderNo || "")}${d.kind === "fleet" ? " · Fleet invoice" : ""}</div>` : ""}</div>
+    <div class="box"><h3>Bill to</h3><div class="grid">${bt("name", "Name / company")}${bt("contact", "Attention")}${bt("phone", "Phone", "tel")}${bt("email", "Email", "email")}<label class="f full">Address<textarea data-b="address" rows="2">${esc(d.billTo.address || "")}</textarea></label></div></div>
+    <div class="box"><h3>Vehicle</h3><div class="grid g3">${vv("unit", "Unit #")}${vv("year", "Year")}${vv("make", "Make")}${vv("model", "Model")}${vv("plate", "Plate")}${vv("vin", "VIN")}${vv("odometer", "Odometer (km)")}</div></div>
+    <div class="box"><h3>Parts & labour</h3><div id="linesBox">${linesEditor(d.lines)}</div>
+      <div class="row"><label class="f" style="max-width:140px">HST %<input type="number" inputmode="decimal" step="0.01" id="iRate" value="${esc(d.hstRate)}"></label></div>
+      <div id="iTotals"></div></div>
+    <div class="box"><h3>Payments <span id="iStatus"></span></h3><div id="iPays"></div>
+      <div class="grid g3" style="align-items:end">
+        <label class="f">Date<input type="date" id="pDate" value="${today()}"></label>
+        <label class="f">How paid<select id="pMethod">${methodOpts(d.kind === "fleet" ? "Cheque" : "Debit")}</select></label>
+        <label class="f">Amount<input type="number" inputmode="decimal" step="0.01" id="pAmt"></label>
+        <label class="f full">Reference (cheque #, transaction #)<input type="text" id="pRef"></label>
+      </div><div class="row"><button class="btn good" id="pAdd">Record payment</button><span class="muted" style="font-size:13px">Saves the invoice too.</span></div></div>
+    <div class="box"><h3>Note on invoice</h3><textarea id="iNotes">${esc(d.notes || "")}</textarea></div>`;
+  const foot = `<div class="left">${existing ? `<button class="btn danger" id="iDel">Void invoice</button>` : ""}</div>
+    <button class="btn" id="iPdf">Download PDF</button><button class="btn" id="iClose">Close</button><button class="btn primary" id="iSave">Save</button>`;
+  openSheet({
+    title: `INV-${esc(d.number)}`, body, foot,
+    bind(root) {
+      $$("[data-b]", root).forEach(i => i.oninput = () => d.billTo[i.dataset.b] = i.value);
+      $$("[data-vv]", root).forEach(i => i.oninput = () => d.vehicle[i.dataset.vv] = i.value);
+      $("#iDate", root).oninput = e => d.date = e.target.value;
+      $("#iTerms", root).oninput = e => d.terms = e.target.value;
+      $("#iPO", root).oninput = e => d.po = e.target.value;
+      $("#iNotes", root).oninput = e => d.notes = e.target.value;
+      const show = () => {
+        const s = invState(d);
+        $("#iTotals", root).innerHTML = totalsHTML(s, d.hstRate, `<span class="muted">Paid</span><span>${money(s.paid)}</span><span><b>Balance</b></span><span><b>${money(s.bal)}</b></span>`);
+        $("#iStatus", root).innerHTML = pill(s.status);
+        $("#pAmt", root).placeholder = s.bal > 0 ? s.bal.toFixed(2) : "0.00";
+        $("#iPays", root).innerHTML = d.payments.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>How</th><th>Reference</th><th class="n">Amount</th><th></th></tr></thead><tbody>${d.payments.map((p, k) => p.void ? `<tr class="muted"><td><s>${esc(shortDate(p.date))}</s></td><td><s>${esc(p.method)}</s></td><td>Voided: ${esc(p.voidReason || "")}</td><td class="n"><s>${money(p.amount)}</s></td><td></td></tr>` : `<tr><td>${esc(shortDate(p.date))}</td><td>${esc(p.method)}${p.entryId ? " · taken earlier" : ""}</td><td>${esc(p.ref || "")}</td><td class="n">${money(p.amount)}</td><td class="n"><button class="btn small" data-rmp="${k}">${p.entryId ? "Unlink" : "Void"}</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">No payments yet.</div>`;
+        $$("[data-rmp]", root).forEach(b => b.onclick = async () => {
+          const k = +b.dataset.rmp, p = d.payments[k];
+          if (p.entryId) { const e = byId("entries", p.entryId); if (e) { const ec = clone(e); delete ec.id; ec.invoiceId = ""; await save("entries", e.id, ec).catch(() => {}); } d.payments.splice(k, 1); show(); await doSave(true); toast("Unlinked. The money stays in the register once."); return; }
+          if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Tap to confirm"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "Void"; }, 3500); return; }
+          Object.assign(p, voidStamp("Payment voided on invoice")); show(); await doSave(true); toast("Payment voided. It's kept on record but no longer counted.");
+        });
+      };
+      $("#iRate", root).oninput = e => { d.hstRate = num(e.target.value); show(); };
+      bindLines(root, () => d.lines, show); show();
+      async function doSave(quiet) {
+        if (!(d.billTo.name || "").trim()) { toast("Add who the invoice is for"); return false; }
+        d.lines = cleanLines(d.lines);
+        const { id: _i, ...data } = d;
+        try { await save("invoices", d.id, data); if (!quiet) toast("Invoice saved"); return true; } catch (e) { return false; }
+      }
+      $("#pAdd", root).onclick = async () => {
+        const s = invState(d); const amt = num($("#pAmt", root).value) || s.bal;
+        if (amt <= 0) { toast("Enter the amount paid"); return; }
+        d.payments.push({ date: $("#pDate", root).value || today(), method: $("#pMethod", root).value, amount: r2(amt), ref: $("#pRef", root).value.trim(), ...stamp() });
+        $("#pAmt", root).value = ""; $("#pRef", root).value = ""; show();
+        if (await doSave(true)) toast(`Payment of ${money(amt)} recorded`);
+      };
+      $("#iSave", root).onclick = async () => { if (await doSave()) closeSheet(); };
+      $("#iClose", root).onclick = closeSheet;
+      $("#iPdf", root).onclick = async () => { d.lines = cleanLines(d.lines); await savePDF(invoicePDF(d), `INV-${d.number} ${d.billTo.name || ""}.pdf`); };
+      if ($("#iDel", root)) armVoid($("#iDel", root), async why => {
+        const cur = byId("invoices", d.id); if (!cur) { closeSheet(); return; }
+        for (const p of (cur.payments || [])) if (!p.entryId && !p.void) await save("entries", newId("entries"), { dir: "in", date: p.date, method: p.method, amount: num(p.amount), ref: p.ref || "", party: cur.billTo?.name || "", category: "Payment from voided INV-" + cur.number, desc: vehLabel(cur.vehicle), workOrderId: cur.workOrderId || "", createdAt: p.at || new Date().toISOString(), createdBy: p.by || ME }).catch(() => {});
+        const c = clone(cur); delete c.id; Object.assign(c, voidStamp(why)); await save("invoices", d.id, c);
+        for (const p of (cur.payments || [])) if (p.entryId) { const e = byId("entries", p.entryId); if (e) { const ec = clone(e); delete ec.id; ec.invoiceId = ""; await save("entries", e.id, ec).catch(() => {}); } }
+        const wo = d.workOrderId && byId("workorders", d.workOrderId);
+        if (wo) { const { id: _w, ...w } = clone(wo); w.invoiceId = ""; w.status = "progress"; await save("workorders", wo.id, w).catch(() => {}); }
+        closeSheet(); toast("Invoice voided and kept on record. Its work order is open again.");
+      });
+    }
+  });
+}
+
+/* ---------- PDF ---------- */
+async function savePDF(blob, filename) {
+  if (!blob) return;
+  if (!downloads) { toast("Downloads aren't available here. Open the app in a browser or the Claude app."); return; }
+  try { const r = await downloads.save({ filename: filename.replace(/[\\/:*?"<>|]+/g, "").trim(), data: blob }); if (r && r.status === "saved") toast("PDF saved"); }
+  catch (e) { if (e && e.code !== "cancelled" && e.code !== "declined") toast("The PDF wasn't saved."); }
+}
+function pdfDoc() { if (!window.jspdf) { toast("PDF maker didn't load. Check your connection."); return null; } return new window.jspdf.jsPDF({ unit: "pt", format: "letter" }); }
+function pdfHeader(doc, title, rightLines) {
+  const W = doc.internal.pageSize.getWidth(), M = 44; let y = 52;
+  if (S.shop.logo && S.shop.logoW && S.shop.logoH) {
+    try {
+      const h = Math.min(56, 170 * S.shop.logoH / S.shop.logoW), w = h * S.shop.logoW / S.shop.logoH;
+      doc.addImage(S.shop.logo, S.shop.logo.startsWith("data:image/png") ? "PNG" : "JPEG", M, 32, w, h);
+      y = 32 + h + 20;
+    } catch (e) { }
+  }
+  doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.text(S.shop.name || "", M, y);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(70);
+  const info = [...String(S.shop.address || "").split("\n"), [S.shop.phone, S.shop.email].filter(Boolean).join("  ·  "), S.shop.hstNumber ? "HST # " + S.shop.hstNumber : ""].filter(Boolean);
+  info.forEach(l => { y += 13; doc.text(l, M, y); });
+  doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.text(title, W - M, 54, { align: "right" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10); let ry = 54;
+  rightLines.forEach(l => { ry += 14; doc.text(l, W - M, ry, { align: "right" }); });
+  y = Math.max(y, ry) + 18; doc.setDrawColor(180); doc.line(M, y, W - M, y);
+  return y + 18;
+}
+function invoicePDF(inv) {
+  const doc = pdfDoc(); if (!doc) return null;
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 44; const s = invState(inv);
+  let y = pdfHeader(doc, "INVOICE", [`No. INV-${inv.number}`, `Date: ${inv.date || ""}`, inv.terms ? `Terms: ${inv.terms}` : "", inv.po ? `PO: ${inv.po}` : "", inv.workOrderNo ? `Work order: WO-${inv.workOrderNo}` : ""].filter(Boolean));
+  doc.setFontSize(8.5); doc.setTextColor(110); doc.text("BILL TO", M, y); doc.text("VEHICLE", W / 2 + 10, y); doc.setTextColor(0); doc.setFontSize(10.5);
+  const b = [inv.billTo.name, inv.billTo.contact ? "Attn: " + inv.billTo.contact : "", ...String(inv.billTo.address || "").split("\n"), inv.billTo.phone, inv.billTo.email].filter(Boolean);
+  const v = inv.vehicle || {}; const vl = [v.unit ? "Unit " + v.unit : "", [v.year, v.make, v.model].filter(Boolean).join(" "), v.plate ? "Plate: " + v.plate : "", v.vin ? "VIN: " + v.vin : "", v.odometer ? "Odometer: " + v.odometer + " km" : ""].filter(Boolean);
+  let by = y + 14; b.forEach((l, k) => { doc.setFont("helvetica", k === 0 ? "bold" : "normal"); doc.text(String(l), M, by); by += 14; });
+  let vy = y + 14; doc.setFont("helvetica", "normal"); vl.forEach(l => { doc.text(String(l), W / 2 + 10, vy); vy += 14; });
+  y = Math.max(by, vy) + 12;
+  const cols = [M, W - M - 230, W - M - 150, W - M]; // desc, qty, price, amount(right)
+  const head = () => { doc.setFillColor(238, 241, 244); doc.rect(M, y - 12, W - 2 * M, 20, "F"); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text("DESCRIPTION", M + 6, y + 1); doc.text("QTY / HRS", cols[1] + 50, y + 1, { align: "right" }); doc.text("PRICE", cols[2] + 70, y + 1, { align: "right" }); doc.text("AMOUNT", cols[3] - 6, y + 1, { align: "right" }); y += 24; doc.setFont("helvetica", "normal"); doc.setFontSize(10); };
+  head();
+  const groups = [["part", "Parts"], ["labour", "Labour"], ["other", "Other"]];
+  for (const [t, label] of groups) {
+    const ls = (inv.lines || []).filter(l => (l.type || "part") === t); if (!ls.length) continue;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(90); doc.text(label.toUpperCase(), M + 6, y); doc.setTextColor(0); doc.setFont("helvetica", "normal"); doc.setFontSize(10); y += 15;
+    for (const l of ls) {
+      const lines = doc.splitTextToSize(l.desc || "", cols[1] - M - 20);
+      if (y + lines.length * 13 > H - 150) { doc.addPage(); y = 60; head(); }
+      doc.text(lines, M + 6, y);
+      doc.text(String(num(l.qty)), cols[1] + 50, y, { align: "right" }); doc.text(money(l.price), cols[2] + 70, y, { align: "right" }); doc.text(money(num(l.qty) * num(l.price)), cols[3] - 6, y, { align: "right" });
+      y += lines.length * 13 + 5; doc.setDrawColor(225); doc.line(M, y - 9, W - M, y - 9);
+    }
+    y += 4;
+  }
+  if (y > H - 170) { doc.addPage(); y = 60; }
+  y += 6; const tx = W - M - 170;
+  const row = (l, val, bold) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(bold ? 12 : 10); doc.text(l, tx, y); doc.text(val, W - M - 6, y, { align: "right" }); y += bold ? 18 : 15; };
+  row("Parts", money(s.parts)); row("Labour", money(s.labour)); if (s.other) row("Other", money(s.other)); row("Subtotal", money(s.sub)); row(`HST ${num(inv.hstRate)}%`, money(s.hst));
+  doc.setDrawColor(120); doc.line(tx, y - 10, W - M, y - 10); row("TOTAL", money(s.total), true);
+  if (s.paid) { row("Paid", "-" + money(s.paid).replace("-", "")); row("BALANCE DUE", money(s.bal), true); }
+  const ny = y + 10;
+  if (inv.payments?.length) { doc.setFontSize(9); doc.setTextColor(90); let py = ny; doc.text("PAYMENTS", M, py); py += 13; doc.setTextColor(0); inv.payments.forEach(p => { doc.text(`${p.date}  ${p.method}${p.ref ? " (" + p.ref + ")" : ""}  ${money(p.amount)}`, M, py); py += 12; }); y = Math.max(y, py); }
+  if (inv.notes) { doc.setFontSize(9.5); const nl = doc.splitTextToSize(inv.notes, W - 2 * M); if (y + nl.length * 12 > H - 60) { doc.addPage(); y = 60; } doc.text(nl, M, y + 14); y += nl.length * 12 + 14; }
+  doc.setFontSize(9); doc.setTextColor(90); doc.text(S.shop.footer || "", W / 2, H - 40, { align: "center" });
+  if (s.status === "paid") { doc.setTextColor(29, 122, 70); doc.setFont("helvetica", "bold"); doc.setFontSize(28); doc.text("PAID", W - M, 140, { align: "right", angle: 0 }); }
+  return doc.output("blob");
+}
+function statementPDF(f, invs) {
+  const doc = pdfDoc(); if (!doc) return null;
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 44;
+  let y = pdfHeader(doc, "STATEMENT", [`Date: ${today()}`, f.terms ? `Terms: ${f.terms}` : ""].filter(Boolean));
+  doc.setFontSize(8.5); doc.setTextColor(110); doc.text("ACCOUNT", M, y); doc.setTextColor(0); doc.setFontSize(10.5); y += 14;
+  [f.name, f.contact ? "Attn: " + f.contact : "", ...String(f.address || "").split("\n"), f.email].filter(Boolean).forEach((l, k) => { doc.setFont("helvetica", k ? "normal" : "bold"); doc.text(l, M, y); y += 14; });
+  y += 10; doc.setFillColor(238, 241, 244); doc.rect(M, y - 12, W - 2 * M, 20, "F"); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+  doc.text("INVOICE", M + 6, y + 1); doc.text("DATE", M + 90, y + 1); doc.text("VEHICLE", M + 170, y + 1); doc.text("TOTAL", W - M - 90, y + 1, { align: "right" }); doc.text("BALANCE", W - M - 6, y + 1, { align: "right" }); y += 24;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10); let tot = 0;
+  for (const i of invs) { const s = invState(i); tot += s.bal; if (y > H - 80) { doc.addPage(); y = 60; }
+    doc.text("INV-" + i.number, M + 6, y); doc.text(i.date || "", M + 90, y); doc.text(doc.splitTextToSize(vehLabel(i.vehicle), W - M - 120 - (M + 170))[0] || "", M + 170, y); doc.text(money(s.total), W - M - 90, y, { align: "right" }); doc.text(money(s.bal), W - M - 6, y, { align: "right" }); y += 18; }
+  doc.setDrawColor(120); doc.line(W - M - 200, y - 8, W - M, y - 8); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text("TOTAL OWING", W - M - 200, y + 8); doc.text(money(tot), W - M - 6, y + 8, { align: "right" });
+  return doc.output("blob");
+}
+
+/* ---------- fleet sheet ---------- */
+function openFleet(id) {
+  const existing = id && byId("fleets", id);
+  const d = existing ? clone(existing) : { id: newId("fleets"), name: "", contact: "", phone: "", email: "", address: "", terms: S.shop.fleetTerms || "Net 30" };
+  const f = (k, l, t = "text") => `<label class="f">${l}<input type="${t}" data-f="${k}" value="${esc(d[k] || "")}"></label>`;
+  const body = `
+    <div class="box"><h3>Company</h3><div class="grid">${f("name", "Company name")}${f("contact", "Contact person")}${f("phone", "Phone", "tel")}${f("email", "Billing email", "email")}${f("terms", "Payment terms")}<label class="f full">Billing address<textarea data-f="address" rows="2">${esc(d.address || "")}</textarea></label></div>
+      <div class="row"><button class="btn primary" id="fSave">${existing ? "Save company" : "Add company"}</button></div></div>
+    <div id="fLive"></div>`;
+  const foot = `<div class="left">${existing ? `<button class="btn danger" id="fDel">Delete company</button>` : ""}</div><button class="btn" id="fClose">Close</button>`;
+  const sel = new Set();
+  openSheet({
+    title: existing ? esc(d.name) : "New fleet company", body, foot,
+    bind(root) {
+      $$("[data-f]", root).forEach(i => i.oninput = () => d[i.dataset.f] = i.value);
+      $("#fSave", root).onclick = async () => { if (!d.name.trim()) { toast("Enter the company name"); return; } const { id: _i, ...data } = d; try { await save("fleets", d.id, data); toast("Fleet saved"); if (!existing) openFleet(d.id); } catch (e) { } };
+      $("#fClose", root).onclick = closeSheet;
+      if ($("#fDel", root)) armDelete($("#fDel", root), async () => {
+        if (S.invoices.some(i => i.fleetId === d.id) || S.workorders.some(w => w.fleetId === d.id)) { toast("This fleet has work orders or invoices, so it can't be deleted."); return; }
+        for (const v of S.vehicles.filter(v => v.fleetId === d.id)) await remove("vehicles", v.id).catch(() => {});
+        await remove("fleets", d.id); closeSheet(); toast("Fleet deleted");
+      });
+    },
+    refresh() {
+      const box = $("#fLive"); if (!box) return;
+      if (!byId("fleets", d.id)) { box.innerHTML = `<div class="muted">Save the company first, then add its vans.</div>`; return; }
+      const vans = S.vehicles.filter(v => v.fleetId === d.id).sort((a, b) => String(a.unit || "").localeCompare(String(b.unit || ""), undefined, { numeric: true }));
+      const invs = S.invoices.filter(i => i.fleetId === d.id).sort((a, b) => (b.number || 0) - (a.number || 0));
+      const unpaid = invs.filter(i => invState(i).status !== "paid"), paid = invs.filter(i => invState(i).status === "paid").slice(0, 15);
+      for (const x of [...sel]) if (!unpaid.some(i => i.id === x)) sel.delete(x);
+      const selTotal = r2(unpaid.filter(i => sel.has(i.id)).reduce((s, i) => s + invState(i).bal, 0));
+      box.innerHTML = `
+        <div class="box"><h3>Unpaid invoices <span class="money">${money(unpaid.reduce((s, i) => s + invState(i).bal, 0))}</span></h3>
+          ${unpaid.length ? `<label class="check"><input type="checkbox" id="fAll" ${sel.size && sel.size === unpaid.length ? "checked" : ""}> Select all</label>
+          <div class="list">${unpaid.map(i => { const s = invState(i); return `<div class="card" style="cursor:default"><input type="checkbox" data-sel="${esc(i.id)}" ${sel.has(i.id) ? "checked" : ""} aria-label="Select INV-${esc(i.number)}" style="width:20px;height:20px">
+            <div class="main" data-oi="${esc(i.id)}" style="cursor:pointer"><div class="t"><span class="id">INV-${esc(i.number)}</span>${esc(vehLabel(i.vehicle))}</div><div class="s">${esc(shortDate(i.date))}${i.po ? " · PO " + esc(i.po) : ""}</div></div>
+            <div class="r">${pill(s.status)}<b>${money(s.bal)}</b></div></div>`; }).join("")}</div>
+          <div class="row"><button class="btn good" id="fPay" ${sel.size ? "" : "disabled"}>Mark ${sel.size || ""} paid${sel.size ? " · " + money(selTotal) : ""}</button><button class="btn" id="fStmt">Download statement PDF</button></div>` : `<div class="muted">Nothing owing.</div>`}</div>
+        <div class="box"><h3>Vans <span class="muted" style="font-size:14px;font-family:var(--f-body);font-weight:400">${vans.length}</span></h3>
+          ${vans.length ? `<div class="tablewrap"><table><thead><tr><th>Unit</th><th>Vehicle</th><th>Plate</th><th>VIN</th><th></th></tr></thead><tbody>${vans.map(v => `<tr><td>${esc(v.unit)}</td><td>${esc([v.year, v.make, v.model].filter(Boolean).join(" "))}</td><td>${esc(v.plate)}</td><td style="font-size:12.5px">${esc(v.vin)}</td><td class="n"><button class="btn small" data-ev="${esc(v.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+          <div class="grid g3" id="vanForm"><label class="f">Unit #<input type="text" data-nv="unit"></label><label class="f">Year<input type="text" inputmode="numeric" data-nv="year"></label><label class="f">Make<input type="text" data-nv="make"></label><label class="f">Model<input type="text" data-nv="model"></label><label class="f">Plate<input type="text" data-nv="plate"></label><label class="f">VIN<input type="text" data-nv="vin"></label></div>
+          <div class="row"><button class="btn" id="vAdd">+ Add van</button><button class="btn" id="fNewWO">+ Work order for this fleet</button></div></div>
+        ${paid.length ? `<div class="box"><h3>Recently paid</h3><div class="list">${paid.map(i => { const s = invState(i), lp = (i.payments || []).slice(-1)[0]; return `<button class="card" data-oi="${esc(i.id)}"><div class="main"><div class="t"><span class="id">INV-${esc(i.number)}</span>${esc(vehLabel(i.vehicle))}</div><div class="s">Paid ${esc(shortDate(lp?.date))} · ${esc(lp?.method || "")}${lp?.ref ? " · " + esc(lp.ref) : ""}</div></div><div class="r">${pill("paid")}<b>${money(s.total)}</b></div></button>`; }).join("")}</div></div>` : ""}`;
+      $$("[data-sel]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); sheet.refresh(); });
+      if ($("#fAll", box)) $("#fAll", box).onchange = e => { unpaid.forEach(i => e.target.checked ? sel.add(i.id) : sel.delete(i.id)); sheet.refresh(); };
+      $$("[data-oi]", box).forEach(c => c.onclick = () => openInvoice(c.dataset.oi));
+      if ($("#fPay", box)) $("#fPay", box).onclick = () => openMarkPaid(d.id, [...sel]);
+      if ($("#fStmt", box)) $("#fStmt", box).onclick = () => savePDF(statementPDF(byId("fleets", d.id) || d, unpaid.slice().reverse()), `Statement ${d.name} ${today()}.pdf`);
+      $("#vAdd", box).onclick = async () => { const v = { fleetId: d.id }; $$("[data-nv]", box).forEach(i => v[i.dataset.nv] = i.value.trim()); if (!v.unit && !v.plate && !v.vin) { toast("Enter a unit #, plate or VIN"); return; } try { await save("vehicles", newId("vehicles"), v); toast("Van added"); } catch (e) { } };
+      $("#fNewWO", box).onclick = () => { openWO(null); const b = $("[data-kind=fleet]"); b && b.click(); const s = $("#wFleet"); if (s) { s.value = d.id; s.dispatchEvent(new Event("change")); } };
+      $$("[data-ev]", box).forEach(b => b.onclick = () => openVan(b.dataset.ev, d.id));
+    }
+  });
+}
+function openVan(id, fleetId) {
+  const v = clone(byId("vehicles", id));
+  const f = (k, l) => `<label class="f">${l}<input type="text" data-k="${k}" value="${esc(v[k] || "")}"></label>`;
+  openSheet({
+    title: "Edit van", body: `<div class="box"><div class="grid g3">${f("unit", "Unit #")}${f("year", "Year")}${f("make", "Make")}${f("model", "Model")}${f("plate", "Plate")}${f("vin", "VIN")}</div></div>`,
+    foot: `<div class="left"><button class="btn danger" id="vDel">Delete van</button></div><button class="btn" id="vBack">Back</button><button class="btn primary" id="vSave">Save</button>`,
+    bind(root) {
+      $$("[data-k]", root).forEach(i => i.oninput = () => v[i.dataset.k] = i.value.trim());
+      $("#vBack", root).onclick = () => openFleet(fleetId);
+      $("#vSave", root).onclick = async () => { const { id: _i, ...data } = v; try { await save("vehicles", id, data); openFleet(fleetId); } catch (e) { } };
+      armDelete($("#vDel", root), async () => { await remove("vehicles", id); openFleet(fleetId); });
+    }
+  });
+}
+function openMarkPaid(fleetId, ids) {
+  const invs = ids.map(i => byId("invoices", i)).filter(Boolean); const tot = r2(invs.reduce((s, i) => s + invState(i).bal, 0));
+  openSheet({
+    title: "Mark fleet invoices paid",
+    body: `<div class="box"><div class="muted">${invs.map(i => "INV-" + esc(i.number)).join(", ")}</div><div class="totals"><span class="gt">Total</span><span class="gt">${money(tot)}</span></div>
+      <div class="grid g3"><label class="f">Date paid<input type="date" id="mpDate" value="${today()}"></label><label class="f">How paid<select id="mpMethod">${methodOpts("Cheque")}</select></label><label class="f">Reference (cheque #)<input type="text" id="mpRef"></label></div></div>`,
+    foot: `<button class="btn" id="mpBack">Back</button><button class="btn good" id="mpGo">Mark ${invs.length} paid</button>`,
+    bind(root) {
+      $("#mpBack", root).onclick = () => openFleet(fleetId);
+      $("#mpGo", root).onclick = async () => {
+        const date = $("#mpDate", root).value || today(), method = $("#mpMethod", root).value, ref = $("#mpRef", root).value.trim();
+        $("#mpGo", root).disabled = true;
+        try { for (const i of invs) { const c = clone(i); delete c.id; c.payments = [...(c.payments || []), { date, method, ref, amount: invState(i).bal, ...stamp() }]; await save("invoices", i.id, c); } toast(`${invs.length} invoice${invs.length === 1 ? "" : "s"} marked paid`); openFleet(fleetId); }
+        catch (e) { $("#mpGo", root).disabled = false; }
+      };
+    }
+  });
+}
+
+/* phone photos are big: shrink to ~2000px JPEG before storing */
+async function makeLogo(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 600 / bmp.width, 240 / bmp.height);
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  let url = c.toDataURL("image/png");
+  if (url.length > 350000) url = c.toDataURL("image/jpeg", 0.85);
+  return { logo: url, logoW: c.width, logoH: c.height };
+}
+async function shrinkImage(file) {
+  if (!file.type || !file.type.startsWith("image/") || file.type === "image/gif" || file.size < 900000) return file;
+  try {
+    const bmp = await createImageBitmap(file); const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82)); return out && out.size < file.size ? out : file;
+  } catch (e) { return file; }
+}
+/* ---------- supplier invoices ---------- */
+function openSI(id, woId) {
+  const existing = id && byId("supplierInvoices", id);
+  const d = existing ? clone(existing) : { id: newId("supplierInvoices"), supplierName: "", invoiceNo: "", date: today(), subtotal: "", hst: "", total: "", items: [], workOrderId: woId || "", attachments: [], paid: false, paidDate: "", method: "On account", ref: "", notes: "" };
+  d.items ||= []; d.attachments ||= [];
+  const woOpts = () => `<option value="">Not linked</option>` + S.workorders.slice().sort((a, b) => (a.status === "done") - (b.status === "done") || b.number - a.number).slice(0, 200).map(w => `<option value="${esc(w.id)}" ${w.id === d.workOrderId ? "selected" : ""}>WO-${esc(w.number)} · ${esc(vehLabel(w.vehicle))} · ${esc(woWho(w))}${w.status === "done" ? " (done)" : ""}</option>`).join("");
+  const body = `
+    <div class="box"><h3>Invoice picture</h3><div class="att" id="sAtt"></div>
+      <div class="row" id="sFileRow"><label class="btn primary" for="sCam" id="sCamLbl">Take picture</label><input type="file" id="sCam" accept="image/*" capture="environment" hidden>
+        <label class="btn" for="sFile" id="sFileLbl">Upload photo or PDF</label><input type="file" id="sFile" accept="image/*,application/pdf" multiple hidden></div></div>
+    <div class="box"><h3>Invoice from supplier</h3><div class="grid">
+      <label class="f">Supplier<input type="text" id="sName" list="supList" value="${esc(d.supplierName)}" placeholder="Choose or type"></label>
+      <datalist id="supList">${S.suppliers.map(s => `<option value="${esc(s.name)}">`).join("")}</datalist>
+      <label class="f">Supplier invoice #<input type="text" id="sNo" value="${esc(d.invoiceNo)}"></label>
+      <label class="f">Date received (day folder)<input type="date" id="sDate" value="${esc(d.date)}"></label>
+      <label class="f">For work order<select id="sWO">${woOpts()}</select></label>
+    </div></div>
+    <div class="box"><details class="more" ${d.items.length ? "open" : ""}><summary>More: list the parts on this invoice (optional)</summary><div class="muted" style="font-size:13px;margin-bottom:6px">Lets you add them to the job in one tap.</div><div id="sItems"></div><div class="row"><button class="btn small" id="sAddItem">+ Part line</button></div></details></div>
+    <div class="box"><h3>Amounts</h3><label class="check"><input type="checkbox" id="sCredit" ${d.credit ? "checked" : ""}> This is a credit note / parts return (money the supplier owes back)</label><div class="grid g3">
+      <label class="f">Subtotal (before HST)<input type="number" inputmode="decimal" step="0.01" id="sSub" value="${d.subtotal === "" ? "" : esc(Math.abs(num(d.subtotal)))}"></label>
+      <label class="f">HST<input type="number" inputmode="decimal" step="0.01" id="sHst" value="${d.hst === "" ? "" : esc(Math.abs(num(d.hst)))}"></label>
+      <label class="f">Total<input type="number" inputmode="decimal" step="0.01" id="sTot" value="${d.total === "" ? "" : esc(Math.abs(num(d.total)))}"></label></div>
+      <div class="muted" style="font-size:13px">HST and total fill in from the subtotal. You can type over them to match the paper invoice.</div></div>
+    <div class="box"><h3>Payment</h3>
+      <label class="check"><input type="checkbox" id="sPaid" ${d.paid ? "checked" : ""}> Paid${d.credit ? " / used" : ""}</label>
+      <div class="grid g3" id="sPayBox"><label class="f">Date paid<input type="date" id="sPDate" value="${esc(d.paidDate || today())}"></label>
+        <label class="f">How paid<select id="sMethod">${methodOpts(d.method)}</select></label>
+        <label class="f">Reference<input type="text" id="sRef" value="${esc(d.ref || "")}"></label></div>
+      <label class="f">Notes<textarea id="sNotes" rows="2">${esc(d.notes || "")}</textarea></label></div>`;
+  const foot = `<div class="left">${existing ? `<button class="btn danger" id="sDel">Void</button>` : ""}</div><button class="btn" id="sClose">Close</button><button class="btn primary" id="sSave">Save</button>`;
+  openSheet({
+    title: existing ? `${esc(d.supplierName)} #${esc(d.invoiceNo)}` : "New supplier invoice", body, foot,
+    bind(root) {
+      const drawItems = () => {
+        $("#sItems", root).innerHTML = d.items.length ? `<div class="lines">${d.items.map((it, k) => `<div class="line" style="grid-template-columns:110px minmax(0,1fr) 70px 100px 34px"><input type="text" data-it="partNo" data-k2="${k}" value="${esc(it.partNo || "")}" placeholder="Part #" aria-label="Part number"><input class="desc" type="text" data-it="desc" data-k2="${k}" value="${esc(it.desc || "")}" placeholder="Description" aria-label="Description"><input type="number" inputmode="decimal" data-it="qty" data-k2="${k}" value="${esc(it.qty ?? 1)}" aria-label="Qty" style="text-align:right"><input type="number" inputmode="decimal" step="0.01" data-it="cost" data-k2="${k}" value="${esc(it.cost ?? "")}" placeholder="Cost each" aria-label="Cost each" style="text-align:right"><button class="x" data-rmit="${k}" aria-label="Remove">×</button></div>`).join("")}</div>` : `<div class="muted">No part lines.</div>`;
+        $$("[data-it]", root).forEach(i => i.oninput = () => { d.items[+i.dataset.k2][i.dataset.it] = i.value; if (i.dataset.it === "qty" || i.dataset.it === "cost") { const s = r2(d.items.reduce((a, it) => a + num(it.qty) * num(it.cost), 0)); if (s) { $("#sSub", root).value = s.toFixed(2); fromSub(); } } });
+        $$("[data-rmit]", root).forEach(b => b.onclick = () => { d.items.splice(+b.dataset.rmit, 1); drawItems(); });
+      };
+      drawItems();
+      $("#sAddItem", root).onclick = () => { d.items.push({ partNo: "", desc: "", qty: 1, cost: "" }); drawItems(); };
+      const fromSub = () => { const s = num($("#sSub", root).value); const h = r2(s * num(S.shop.hstRate) / 100); $("#sHst", root).value = s ? h.toFixed(2) : ""; $("#sTot", root).value = s ? r2(s + h).toFixed(2) : ""; };
+      $("#sSub", root).oninput = fromSub;
+      $("#sHst", root).oninput = () => { const s = num($("#sSub", root).value), h = num($("#sHst", root).value); if (s) $("#sTot", root).value = r2(s + h).toFixed(2); };
+      const payVis = () => $("#sPayBox", root).style.opacity = $("#sPaid", root).checked ? 1 : .45;
+      $("#sPaid", root).onchange = payVis; payVis();
+      const drawAtt = () => { $("#sAtt", root).innerHTML = d.attachments.length ? d.attachments.map((a, k) => `<a href="/_blob/${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${(a.type || "").startsWith("image/") ? `<img src="/_blob/${encodeURIComponent(a.id)}" alt="">` : "📄"}<span>${esc(a.name || "file")}</span></a><button class="btn small" data-rma="${k}">Remove</button>`).join("") : `<span class="muted">No copy attached.</span>`; $$("[data-rma]", root).forEach(b => b.onclick = () => { d.attachments.splice(+b.dataset.rma, 1); drawAtt(); }); };
+      drawAtt();
+      if (!assets) { $("#sFileRow", root).innerHTML = `<span class="muted" style="font-size:13px">Adding pictures needs Editor access to this app. Ask the owner to share it with you as Editor.</span>`; }
+      else {
+        const up = async e => {
+          const files = [...e.target.files]; e.target.value = "";
+          for (const file of files) {
+            const lbl = $("#sCamLbl", root); lbl.textContent = "Saving picture…";
+            try { const blob = await shrinkImage(file); const r = await assets.upload(blob); d.attachments.push({ id: r.id, name: file.name || "invoice.jpg", type: r.contentType || blob.type }); drawAtt(); }
+            catch (er) { toast("Couldn't save " + (file.name || "the picture") + (er && er.message ? ": " + er.message : "")); }
+            lbl.textContent = d.attachments.length ? "Take another picture" : "Take picture";
+          }
+        };
+        $("#sCam", root).onchange = up; $("#sFile", root).onchange = up;
+      }
+      $("#sClose", root).onclick = closeSheet;
+      $("#sSave", root).onclick = async () => {
+        d.supplierName = $("#sName", root).value.trim(); d.invoiceNo = $("#sNo", root).value.trim(); d.date = $("#sDate", root).value || today(); d.workOrderId = $("#sWO", root).value;
+        d.subtotal = num($("#sSub", root).value); d.hst = num($("#sHst", root).value); d.total = num($("#sTot", root).value) || r2(d.subtotal + d.hst);
+        d.credit = $("#sCredit", root).checked; if (d.credit) { d.subtotal = -Math.abs(d.subtotal); d.hst = -Math.abs(d.hst); d.total = -Math.abs(d.total); } else { d.subtotal = Math.abs(d.subtotal); d.hst = Math.abs(d.hst); d.total = Math.abs(d.total); }
+        const wasPaid = d.paid; d.paid = $("#sPaid", root).checked; d.paidDate = d.paid ? ($("#sPDate", root).value || today()) : "";
+        if (d.paid && !wasPaid) { d.paidAt = new Date().toISOString(); d.paidBy = ME; } if (!d.paid) { d.paidAt = ""; d.paidBy = ""; }
+        const dup = S.supplierInvoices.find(x => x.id !== d.id && d.invoiceNo && x.invoiceNo === $("#sNo", root).value.trim() && (x.supplierName || "").toLowerCase() === $("#sName", root).value.trim().toLowerCase());
+        if (dup && !d._dupOk) { d._dupOk = true; d.paid = wasPaid; toast(`Invoice #${dup.invoiceNo} from ${dup.supplierName} is already saved (${shortDate(dup.date)}). Tap Save again to keep both.`); return; }
+        delete d._dupOk; d.method = $("#sMethod", root).value; d.ref = $("#sRef", root).value.trim(); d.notes = $("#sNotes", root).value;
+        d.items = d.items.filter(it => (it.desc || "").trim() || (it.partNo || "").trim() || num(it.cost)).map(it => ({ ...it, qty: num(it.qty) || 1, cost: num(it.cost) }));
+        if (!d.supplierName) { toast("Enter the supplier"); return; }
+        if (!d.total) { toast("Enter the invoice amount"); return; }
+        if (!S.suppliers.some(s => s.name.toLowerCase() === d.supplierName.toLowerCase())) save("suppliers", newId("suppliers"), { name: d.supplierName }).catch(() => {});
+        const { id: _i, ...data } = d;
+        try { await save("supplierInvoices", d.id, data); toast("Supplier invoice saved"); if (woId) openWO(woId); else closeSheet(); } catch (e) { }
+      };
+      if ($("#sDel", root)) armVoid($("#sDel", root), async why => { const cur = byId("supplierInvoices", d.id); if (!cur) return; const c = clone(cur); delete c.id; Object.assign(c, voidStamp(why)); try { await save("supplierInvoices", d.id, c); closeSheet(); toast("Supplier invoice voided and kept on record"); } catch (e) { } });
+    }
+  });
+}
+function openSuppliers() {
+  openSheet({
+    title: "Parts suppliers",
+    body: `<div class="box"><div id="supRows"></div><div class="grid"><label class="f">Supplier name<input type="text" id="nsName"></label><label class="f">Phone / account #<input type="text" id="nsInfo"></label></div><div class="row"><button class="btn primary" id="nsAdd">+ Add supplier</button></div></div>`,
+    foot: `<button class="btn" id="nsClose">Close</button>`,
+    bind(root) {
+      $("#nsClose", root).onclick = closeSheet;
+      $("#nsAdd", root).onclick = async () => { const name = $("#nsName", root).value.trim(); if (!name) { toast("Enter the supplier name"); return; } try { await save("suppliers", newId("suppliers"), { name, info: $("#nsInfo", root).value.trim() }); $("#nsName", root).value = ""; $("#nsInfo", root).value = ""; } catch (e) { } };
+    },
+    refresh() {
+      const box = $("#supRows"); if (!box) return;
+      box.innerHTML = S.suppliers.length ? `<div class="tablewrap"><table><thead><tr><th>Supplier</th><th>Phone / account</th><th class="n">Owed</th><th></th></tr></thead><tbody>${S.suppliers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.info || "")}</td><td class="n">${money(S.supplierInvoices.filter(x => !x.paid && x.supplierName === s.name).reduce((a, x) => a + num(x.total), 0))}</td><td class="n"><button class="btn small danger" data-rs="${esc(s.id)}">Remove</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">No suppliers yet.</div>`;
+      $$("[data-rs]", box).forEach(b => armDelete(b, () => remove("suppliers", b.dataset.rs)));
+    }
+  });
+}
+
+/* ---------- other money in/out ---------- */
+function openEntry(id, dir) {
+  const existing = id && byId("entries", id);
+  const d = existing ? clone(existing) : { id: newId("entries"), dir: dir || "out", date: today(), category: "", desc: "", method: "Cash", amount: "" };
+  const cats = d.dir === "in" ? ["Cash sale", "Tire sale", "Towing", "Other income"] : ["Rent", "Wages", "Utilities", "Tools & equipment", "Shop supplies", "Fuel", "Insurance", "Other expense"];
+  openSheet({
+    title: d.dir === "in" ? "Money in" : "Money out",
+    body: `<div class="box"><div class="grid"><label class="f">Date<input type="date" id="eDate" value="${esc(d.date)}"></label>
+      <label class="f">Category<input type="text" id="eCat" list="eCats" value="${esc(d.category)}"></label><datalist id="eCats">${cats.map(c => `<option value="${c}">`).join("")}</datalist>
+      <label class="f full">What for<input type="text" id="eDesc" value="${esc(d.desc)}"></label>
+      <label class="f">How paid<select id="eMethod">${methodOpts(d.method)}</select></label>
+      <label class="f">Amount<input type="number" inputmode="decimal" step="0.01" id="eAmt" value="${esc(d.amount)}"></label></div>
+      <div class="muted" style="font-size:13px">Customer payments and supplier bills are counted automatically. Use this for everything else, like rent, wages or a cash sale.</div></div>`,
+    foot: `<div class="left">${existing ? `<button class="btn danger" id="eDel">Void</button>` : ""}</div><button class="btn" id="eClose">Close</button><button class="btn primary" id="eSave">Save</button>`,
+    bind(root) {
+      $("#eClose", root).onclick = closeSheet;
+      $("#eSave", root).onclick = async () => {
+        d.date = $("#eDate", root).value || today(); d.category = $("#eCat", root).value.trim(); d.desc = $("#eDesc", root).value.trim(); d.method = $("#eMethod", root).value; d.amount = num($("#eAmt", root).value);
+        if (!d.amount) { toast("Enter the amount"); return; }
+        const { id: _i, ...data } = d; try { await save("entries", d.id, data); toast("Saved"); closeSheet(); } catch (e) { }
+      };
+      if ($("#eDel", root)) armVoid($("#eDel", root), async why => { const cur = byId("entries", d.id); if (!cur) return; if (cur.invoiceId && byId("invoices", cur.invoiceId)) { toast("This money is linked to an invoice. Unlink it there first."); return; } const c = clone(cur); delete c.id; Object.assign(c, voidStamp(why)); try { await save("entries", d.id, c); closeSheet(); toast("Entry voided and kept on record"); } catch (e) { } });
+    }
+  });
+}
+
+/* ---------- quick manager actions ---------- */
+function chipsHTML(id, list, sel) { return `<div class="methods" id="${id}" role="group">${list.map(m => `<button type="button" data-m="${esc(m)}" aria-pressed="${m === sel}">${esc(m)}</button>`).join("")}</div>`; }
+function bindChips(root, id, onChange) { const box = $("#" + id, root); let val = $("[aria-pressed=true]", box)?.dataset.m || ""; $$("[data-m]", box).forEach(b => b.onclick = () => { val = b.dataset.m; $$("[data-m]", box).forEach(x => x.setAttribute("aria-pressed", x === b)); onChange && onChange(val); }); return () => val; }
+
+function openTakePayment(invId, fresh) {
+  const inv = byId("invoices", invId) || (fresh && { ...fresh, id: invId }); if (!inv) return;
+  const s = invState(inv);
+  const since = new Date(Date.now() - 14 * 864e5); const sinceKey = since.getFullYear() + "-" + pad(since.getMonth() + 1) + "-" + pad(since.getDate());
+  const loose = S.entries.filter(e => e.dir === "in" && !e.void && !e.workOrderId && !e.invoiceId && (e.date || "") >= sinceKey).sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  openSheet({
+    title: `Payment · INV-${esc(inv.number)}`,
+    body: `<div class="box"><div class="t" style="font-weight:600">${esc(inv.billTo?.name || "")} <span class="muted" style="font-weight:400">${esc(vehLabel(inv.vehicle))}</span></div>
+      <div class="totals" style="justify-content:start;grid-template-columns:auto auto"><span class="muted">Total</span><span>${money(s.total)}</span><span class="muted">Paid so far</span><span>${money(s.paid)}</span><span class="gt">Owing</span><span class="gt">${money(s.bal)}</span></div></div>
+      <div class="box"><h3>How much did they pay?</h3><input type="number" inputmode="decimal" step="0.01" id="tpAmt" class="bigamt" value="${s.bal > 0 ? s.bal.toFixed(2) : ""}">
+      <div class="muted" style="font-size:13px">Paying part now and the rest by another method? Enter the first part, save, then enter the rest.</div>
+      ${chipsHTML("tpM", PAY_METHODS, "Debit")}
+      <label class="f">Reference (optional)<input type="text" id="tpRef" placeholder="Last 4 digits, cheque #, e-transfer ref"></label></div>
+      ${loose.length && s.bal > 0 ? `<div class="box"><h3>Already took this money?</h3><div class="muted" style="font-size:13px">These were received without a job. If one was for this car, link it so it isn't counted twice.</div><div class="list">${loose.map(e => `<div class="card" style="cursor:default"><div class="main"><div class="t">${esc(e.party || e.desc || "Money in")}</div><div class="s">${esc(shortDate(e.date))} ${esc(timeOf(e.createdAt))} · ${esc(e.method)}${e.desc && e.party ? " · " + esc(e.desc) : ""}</div></div><div class="r"><b>${money(e.amount)}</b><button class="btn small" data-link="${esc(e.id)}">Link to this job</button></div></div>`).join("")}</div></div>` : ""}`,
+    foot: `<div class="left"><button class="btn" id="tpLater">Not paid yet</button></div><button class="btn" id="tpInv">Open invoice</button><button class="btn good" id="tpGo">Record payment</button>`,
+    bind(root) {
+      const getM = bindChips(root, "tpM");
+      $("#tpLater", root).onclick = () => { closeSheet(); toast(`${money(s.bal)} added to "customers owe us"`); };
+      $("#tpInv", root).onclick = () => openInvoice(invId, fresh);
+      $$("[data-link]", root).forEach(b => b.onclick = async () => {
+        const e = byId("entries", b.dataset.link); if (!e) return;
+        if (num(e.amount) > s.bal + 0.004) { toast(`That's more than the ${money(s.bal)} owing`); return; }
+        b.disabled = true;
+        try {
+          const ec = clone(e); delete ec.id; ec.invoiceId = invId; if (inv.workOrderId) ec.workOrderId = inv.workOrderId; await save("entries", e.id, ec);
+          const c = clone(byId("invoices", invId) || fresh); delete c.id;
+          c.payments = [...(c.payments || []), { date: e.date, method: e.method, amount: num(e.amount), ref: e.ref || "", at: e.createdAt || "", by: e.createdBy || "", entryId: e.id }];
+          await save("invoices", invId, c); toast("Linked. Counted once in the register.");
+          const left = invState(c).bal; if (left > 0.004) setTimeout(() => openTakePayment(invId, c), 50); else closeSheet();
+        } catch (er) { b.disabled = false; }
+      });
+      $("#tpGo", root).onclick = async () => {
+        const amt = r2(num($("#tpAmt", root).value)); if (amt <= 0) { toast("Enter the amount paid"); return; }
+        if (amt > s.bal + 0.004) { toast(`That's more than the ${money(s.bal)} owing`); return; }
+        const c = clone(byId("invoices", invId) || fresh); delete c.id;
+        c.payments = [...(c.payments || []), { date: today(), method: getM(), amount: amt, ref: $("#tpRef", root).value.trim(), ...stamp() }];
+        $("#tpGo", root).disabled = true;
+        try { await save("invoices", invId, c); const left = r2(s.bal - amt); if (left > 0.004) { toast(`${money(amt)} recorded. ${money(left)} still owing.`); setTimeout(() => openTakePayment(invId, { ...c }), 50); } else { toast("Paid in full"); closeSheet(); } }
+        catch (e) { $("#tpGo", root).disabled = false; }
+      };
+    }
+  });
+}
+
+function openReceive() {
+  let mode = "inv"; const sel = new Set(); let q = "";
+  openSheet({
+    title: "Receive money",
+    body: `<div class="seg" role="group"><button data-md="inv" aria-pressed="true">For a job / invoice</button><button data-md="other" aria-pressed="false">No invoice / cash job</button></div>
+      <div class="box" id="rvInv"><h3>Which job or invoice?</h3><input type="search" id="rvQ" placeholder="Search name, plate, invoice #"><div class="picklist" id="rvList"></div></div>
+      <div class="box" id="rvOther" hidden><div class="grid"><label class="f">Received from<input type="text" id="rvFrom" placeholder="Customer name"></label>
+        <label class="f">Type<input type="text" id="rvCat" list="rvCats" value="Small job (no work order)"></label><datalist id="rvCats"><option value="Small job (no work order)"><option value="Tire sale"><option value="Parts sale"><option value="Supplier refund"><option value="Other income"></datalist>
+        <label class="f full">What for<input type="text" id="rvDesc" placeholder="e.g. tire patch, plate ABC123"></label></div></div>
+      <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="rvAmt" class="bigamt" placeholder="0.00">${chipsHTML("rvM", PAY_METHODS, "Cash")}
+        <div class="grid"><label class="f">Reference (optional)<input type="text" id="rvRef"></label><label class="f">Date<input type="date" id="rvDate" value="${today()}"></label></div></div>`,
+    foot: `<button class="btn" id="rvClose">Cancel</button><button class="btn good" id="rvGo">Save money in</button>`,
+    bind(root) {
+      const getM = bindChips(root, "rvM");
+      $$("[data-md]", root).forEach(b => b.onclick = () => { mode = b.dataset.md; $$("[data-md]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); $("#rvInv", root).hidden = mode !== "inv"; $("#rvOther", root).hidden = mode === "inv"; });
+      $("#rvQ", root).oninput = e => { q = e.target.value.toLowerCase(); sheet.refresh(); };
+      sheet.sel = sel;
+      $("#rvClose", root).onclick = closeSheet;
+      $("#rvGo", root).onclick = async () => {
+        const amt = r2(num($("#rvAmt", root).value)); if (amt <= 0) { toast("Enter the amount"); return; }
+        const date = $("#rvDate", root).value || today(), method = getM(), ref = $("#rvRef", root).value.trim();
+        $("#rvGo", root).disabled = true;
+        try {
+          if (mode === "inv") {
+            const woSel = [...sel].filter(k => k.startsWith("wo:")).map(k => byId("workorders", k.slice(3))).filter(Boolean);
+            if (woSel.length) {
+              const w = woSel[0];
+              if (w.invoiceId) { toast("That job already has an invoice. Pick the invoice instead."); $("#rvGo", root).disabled = false; return; }
+              await save("entries", newId("entries"), { dir: "in", date, party: woWho(w), category: "Work order payment", desc: `WO-${w.number} · ${vehLabel(w.vehicle)}`, method, amount: amt, ref, workOrderId: w.id });
+              toast(`${money(amt)} received for WO-${w.number}`); closeSheet(); return;
+            }
+            const invs = [...sel].filter(k => k.startsWith("inv:")).map(k => byId("invoices", k.slice(4))).filter(Boolean); if (!invs.length) { toast("Pick the job or invoice, or switch to No invoice"); $("#rvGo", root).disabled = false; return; }
+            const owing = r2(invs.reduce((a, i) => a + invState(i).bal, 0)); if (amt > owing + 0.004) { toast(`That's more than the ${money(owing)} owing`); $("#rvGo", root).disabled = false; return; }
+            let left = amt;
+            for (const i of invs.sort((a, b) => (a.number || 0) - (b.number || 0))) { if (left <= 0) break; const pay = r2(Math.min(left, invState(i).bal)); left = r2(left - pay); const c = clone(i); delete c.id; c.payments = [...(c.payments || []), { date, method, ref, amount: pay, ...stamp() }]; await save("invoices", i.id, c); }
+          } else {
+            await save("entries", newId("entries"), { dir: "in", date, party: $("#rvFrom", root).value.trim(), category: $("#rvCat", root).value.trim(), desc: $("#rvDesc", root).value.trim(), method, amount: amt, ref });
+          }
+          toast(`${money(amt)} received (${method})`); closeSheet();
+        } catch (e) { $("#rvGo", root).disabled = false; }
+      };
+    },
+    refresh() {
+      const box = $("#rvList"); if (!box) return;
+      const list = S.invoices.map(i => ({ i, s: invState(i) })).filter(x => x.s.status !== "paid" && x.s.total > 0)
+        .filter(x => !q || ["inv-" + x.i.number, x.i.billTo?.name, vehLabel(x.i.vehicle)].join(" ").toLowerCase().includes(q))
+        .sort((a, b) => (a.i.kind === "fleet") - (b.i.kind === "fleet") || (b.i.number || 0) - (a.i.number || 0));
+      const wos = S.workorders.filter(w => !w.invoiceId && w.status !== "done").filter(w => !q || ["wo-" + w.number, woWho(w), vehLabel(w.vehicle)].join(" ").toLowerCase().includes(q)).sort((a, b) => b.number - a.number);
+      const woHTML = wos.map(w => { const got = woReceived(w.id); const est = totals(w.lines, S.shop.hstRate).total; return `<label><input type="checkbox" data-pk="wo:${esc(w.id)}" ${sel.has("wo:" + w.id) ? "checked" : ""}><span class="main"><b>${esc(woWho(w))}</b> <span class="muted">WO-${esc(w.number)} · in shop</span><small>${esc(vehLabel(w.vehicle))}${got ? " · already got " + money(got) : ""}</small></span><b class="money">${est ? money(est - got) : ""}</b></label>`; }).join("");
+      const hd = t => `<div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-top:6px">${t}</div>`;
+      box.innerHTML = (woHTML ? hd("Jobs in the shop") + woHTML : "") + (list.length ? hd("Unpaid invoices") : "") + (list.length ? list.map(({ i, s }) => `<label><input type="checkbox" data-pk="inv:${esc(i.id)}" ${sel.has("inv:" + i.id) ? "checked" : ""}><span class="main"><b>${esc(i.billTo?.name || "")}</b> <span class="muted">INV-${esc(i.number)}</span><small>${i.kind === "fleet" ? "Fleet · " : ""}${esc(vehLabel(i.vehicle))} · ${esc(shortDate(i.date))}</small></span><b class="money">${money(s.bal)}</b></label>`).join("") : (woHTML ? "" : `<div class="muted">No jobs or unpaid invoices${q ? " match" : ""}. For a small job with no work order, choose "No invoice / cash job".</div>`));
+      $$("[data-pk]", box).forEach(c => c.onchange = () => {
+        const k = c.dataset.pk;
+        if (c.checked && k.startsWith("wo:")) { sel.clear(); sel.add(k); } else if (c.checked) { [...sel].forEach(x => { if (x.startsWith("wo:")) sel.delete(x); }); sel.add(k); } else sel.delete(k);
+        $$("[data-pk]", box).forEach(x => x.checked = sel.has(x.dataset.pk));
+        const t = r2([...sel].reduce((a, key) => { if (key.startsWith("inv:")) { const i = byId("invoices", key.slice(4)); return a + (i ? invState(i).bal : 0); } const w = byId("workorders", key.slice(3)); return a + (w ? Math.max(0, totals(w.lines, S.shop.hstRate).total - woReceived(w.id)) : 0); }, 0));
+        $("#rvAmt").value = t ? t.toFixed(2) : "";
+      });
+    }
+  });
+}
+
+function openPay(preCat) {
+  let mode = "sup"; const sel = new Set();
+  const cats = ["Wages", "Employee advance", "Rent", "Utilities", "Tools & equipment", "Shop supplies", "Parts (no invoice)", "Fuel", "Insurance", "Owner took cash", "Bank deposit", "Other expense"];
+  openSheet({
+    title: "Pay money",
+    body: `<div class="seg" role="group"><button data-md="sup" aria-pressed="true">Supplier invoice</button><button data-md="other" aria-pressed="false">Other payment</button></div>
+      <div class="box" id="pyInv"><h3>Which supplier invoices?</h3><div class="picklist" id="pyList"></div><div class="row"><button class="btn small" id="pyNewSI">+ Supplier invoice not in the list</button></div></div>
+      <div class="box" id="pyOther" hidden><div class="grid"><label class="f">Paid to<input type="text" id="pyTo" placeholder="Name"></label>
+        <label class="f">Type<input type="text" id="pyCat" list="pyCats" placeholder="Wages, rent…"></label><datalist id="pyCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+        <div class="full methods" id="pyQuick">${["Owner took cash", "Wages", "Employee advance", "Shop supplies", "Parts (no invoice)", "Bank deposit"].map(c => `<button type="button" data-qc="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("")}</div>
+        <label class="f full">What for<input type="text" id="pyDesc"></label></div></div>
+      <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="pyAmt" class="bigamt" placeholder="0.00">${chipsHTML("pyM", PAY_METHODS, "Cash")}<div class="methods" id="pyOwnRow" hidden><button type="button" id="pyOwn" aria-pressed="false">Paid from cash I already took home</button></div>
+        <div class="grid"><label class="f">Reference (optional)<input type="text" id="pyRef" placeholder="Cheque #, card last 4"></label><label class="f">Date<input type="date" id="pyDate" value="${today()}"></label></div></div>`,
+    foot: `<button class="btn" id="pyClose">Cancel</button><button class="btn" style="background:var(--bad);color:#fff;border-color:var(--bad)" id="pyGo">Save money out</button>`,
+    bind(root) {
+      const getM = bindChips(root, "pyM");
+      $$("[data-md]", root).forEach(b => b.onclick = () => { mode = b.dataset.md; $$("[data-md]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); $("#pyInv", root).hidden = mode !== "sup"; $("#pyOther", root).hidden = mode === "sup"; $("#pyAmt", root).readOnly = false; });
+      $("#pyNewSI", root).onclick = () => openSI(null);
+      let own = false;
+      $("#pyOwn", root).onclick = () => { own = !own; $("#pyOwn", root).setAttribute("aria-pressed", own); $("#pyM", root).style.opacity = own ? .4 : 1; };
+      $$("[data-md]", root).forEach(b => b.addEventListener("click", () => { $("#pyOwnRow", root).hidden = mode === "sup"; if (mode === "sup" && own) $("#pyOwn", root).click(); }));
+      sheet.isOwn = () => own;
+      $$("[data-qc]", root).forEach(b => b.onclick = () => { $("#pyCat", root).value = b.dataset.qc; $$("[data-qc]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); if (b.dataset.qc === "Owner took cash") { $("#pyTo", root).value = "Owner"; $$("#pyM [data-m]", root).forEach(x => { if (x.dataset.m === "Cash") x.click(); }); } });
+      if (preCat) { $('[data-md="other"]', root).click(); const q = $$("[data-qc]", root).find(b => b.dataset.qc === preCat); if (q) q.click(); else $("#pyCat", root).value = preCat; setTimeout(() => $("#pyAmt", root).focus(), 50); }
+      $("#pyClose", root).onclick = closeSheet;
+      $("#pyGo", root).onclick = async () => {
+        const amt = r2(num($("#pyAmt", root).value)); if (amt <= 0) { toast("Enter the amount"); return; }
+        const date = $("#pyDate", root).value || today(), method = getM(), ref = $("#pyRef", root).value.trim();
+        $("#pyGo", root).disabled = true;
+        try {
+          if (mode === "sup") {
+            const xs = [...sel].map(id => byId("supplierInvoices", id)).filter(Boolean); if (!xs.length) { toast("Pick the supplier invoices being paid"); $("#pyGo", root).disabled = false; return; }
+            const tot = r2(xs.reduce((a, x) => a + num(x.total), 0)); if (Math.abs(tot - amt) > 0.004) { toast(`Selected invoices total ${money(tot)}. Amount must match.`); $("#pyGo", root).disabled = false; return; }
+            for (const x of xs) { const c = clone(x); delete c.id; Object.assign(c, { paid: true, paidDate: date, method, ref, paidAt: new Date().toISOString(), paidBy: ME }); await save("supplierInvoices", x.id, c); }
+          } else {
+            const cat = $("#pyCat", root).value.trim(); if (!cat && !$("#pyDesc", root).value.trim()) { toast("Say what the payment was for"); $("#pyGo", root).disabled = false; return; }
+            if (cat === "Owner took cash" && sheet.isOwn()) { toast("Owner took cash comes out of the drawer. Untick the home-cash button."); $("#pyGo", root).disabled = false; return; }
+            await save("entries", newId("entries"), { dir: "out", date, party: $("#pyTo", root).value.trim(), category: cat, desc: $("#pyDesc", root).value.trim(), method: sheet.isOwn() ? OWNER_CASH : method, amount: amt, ref });
+          }
+          toast(`${money(amt)} paid (${mode !== "sup" && sheet.isOwn() ? "from owner's cash" : method})`); closeSheet();
+        } catch (e) { $("#pyGo", root).disabled = false; }
+      };
+    },
+    refresh() {
+      const box = $("#pyList"); if (!box) return;
+      const list = S.supplierInvoices.filter(x => !x.paid).sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || "") || (a.date || "").localeCompare(b.date || ""));
+      box.innerHTML = list.length ? list.map(x => `<label><input type="checkbox" data-pk="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""}><span class="main"><b>${esc(x.supplierName)}</b> <span class="muted">#${esc(x.invoiceNo || "")}${x.credit ? " · credit" : ""}</span><small>${esc(shortDate(x.date))}</small></span><b class="money">${money(x.total)}</b></label>`).join("") : `<div class="muted">No unpaid supplier invoices.</div>`;
+      $$("[data-pk]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.pk) : sel.delete(c.dataset.pk); const t = r2([...sel].reduce((a, id) => a + num(byId("supplierInvoices", id)?.total), 0)); $("#pyAmt").value = t ? t.toFixed(2) : ""; });
+    }
+  });
+}
+
+function openClosing(date) {
+  const ex = S.closings.find(c => c.id === date); const ec = expectedCash(date); const f = ec.f;
+  const methods = [...new Set([...f.ins, ...f.outs].map(x => x.method || "Other"))];
+  openSheet({
+    title: `Close day · ${esc(shortDate(date))}`,
+    body: `<div class="box"><h3>Cash drawer</h3>
+      <div class="grid"><label class="f">Opening cash (start of day)<input type="number" inputmode="decimal" step="0.01" id="clOpen" value="${ec.opening.toFixed(2)}"></label><div></div></div>
+      <div class="totals" style="justify-content:start;grid-template-columns:auto auto" id="clCalc"></div>
+      <label class="f">Cash counted now<input type="number" inputmode="decimal" step="0.01" id="clCount" class="bigamt" value="${ex ? num(ex.counted).toFixed(2) : ""}" placeholder="Count the drawer"></label>
+      <div id="clDiff" style="font-family:var(--f-display);font-size:22px;font-weight:700"></div></div>
+      <div class="box"><h3>All payment methods today</h3>${methods.length ? `<div class="tablewrap"><table><thead><tr><th>Method</th><th class="n">In</th><th class="n">Out</th></tr></thead><tbody>${methods.map(m => `<tr><td>${esc(m)}</td><td class="n">${money(f.ins.filter(x => (x.method || "Other") === m).reduce((a, x) => a + x.amount, 0))}</td><td class="n">${money(f.outs.filter(x => (x.method || "Other") === m).reduce((a, x) => a + x.amount, 0))}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="n">${money(f.tin)}</td><td class="n">${money(f.tout)}</td></tr></tfoot></table></div>` : `<div class="muted">No money in or out recorded for this day.</div>`}
+        <div class="muted" style="font-size:13px">${S.workorders.filter(w => w.dateIn === date).length} new work orders · ${S.workorders.filter(w => w.dateOut === date).length} completed · ${S.supplierInvoices.filter(x => x.date === date).length} supplier invoices</div></div>
+      <div class="box"><h3>Notes</h3><textarea id="clNotes" placeholder="Anything the owner should know">${esc(ex?.notes || "")}</textarea>
+      ${ex ? `<div class="muted" style="font-size:13px">Closed ${esc(timeOf(ex.closedAt))}${nameOf(ex.closedBy) ? " by " + esc(nameOf(ex.closedBy)) : ""}${(ex.history || []).length ? ` · changed ${ex.history.length} time${ex.history.length === 1 ? "" : "s"} since` : ""}</div>` : ""}</div>`,
+    foot: `<button class="btn" id="clClose">Cancel</button><button class="btn primary" id="clGo">${ex ? "Update closing" : "Submit closing"}</button>`,
+    bind(root) {
+      const calc = () => {
+        const op = num($("#clOpen", root).value), exp = r2(op + ec.cashIn - ec.cashOut), cnt = $("#clCount", root).value;
+        $("#clCalc", root).innerHTML = `<span class="muted">Opening cash</span><span>${money(op)}</span><span class="muted">+ Cash received</span><span class="pos">${money(ec.cashIn)}</span><span class="muted">− Cash paid out</span><span class="neg">${money(ec.cashOut)}</span><span class="gt">Should be in drawer</span><span class="gt">${money(exp)}</span>`;
+        if (cnt === "") { $("#clDiff", root).textContent = ""; return { op, exp }; }
+        const diff = r2(num(cnt) - exp);
+        $("#clDiff", root).className = Math.abs(diff) < 0.005 ? "diff0" : "diffx";
+        $("#clDiff", root).textContent = Math.abs(diff) < 0.005 ? "Cash balanced" : diff > 0 ? `Over by ${money(diff)}` : `Short by ${money(-diff)}`;
+        return { op, exp, diff };
+      };
+      $("#clOpen", root).oninput = calc; $("#clCount", root).oninput = calc; calc();
+      $("#clClose", root).onclick = closeSheet;
+      $("#clGo", root).onclick = async () => {
+        if ($("#clCount", root).value === "") { toast("Enter the cash you counted"); return; }
+        const { op, exp, diff } = calc();
+        const rec = { date, opening: op, cashIn: ec.cashIn, cashOut: ec.cashOut, expected: exp, counted: r2(num($("#clCount", root).value)), diff, totalIn: f.tin, totalOut: f.tout, notes: $("#clNotes", root).value.trim(), closedAt: new Date().toISOString(), closedBy: ME };
+        if (ex) { const { id: _i, history, ...prev } = ex; rec.history = [...(history || []), prev]; rec.createdAt = ex.createdAt; rec.createdBy = ex.createdBy; }
+        try { await save("closings", date, rec); toast(Math.abs(diff) < 0.005 ? "Day closed. Cash balanced." : `Day closed. Cash ${diff > 0 ? "over" : "short"} by ${money(Math.abs(diff))}.`); closeSheet(); } catch (e) { }
+      };
+    }
+  });
+}
+
+boot();
+})();
+</script>
