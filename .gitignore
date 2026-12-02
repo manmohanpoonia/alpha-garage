@@ -1,0 +1,5 @@
+node_modules/
+dist-desktop/
+.DS_Store
+ios/App/Pods/
+icons/

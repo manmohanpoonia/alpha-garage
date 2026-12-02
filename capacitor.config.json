@@ -1,0 +1,11 @@
+{
+  "appId": "ca.alphaauto.garage",
+  "appName": "Alpha Garage",
+  "webDir": "app",
+  "server": {
+    "url": "https://alpha-garage.netlify.app",
+    "cleartext": false
+  },
+  "ios": { "contentInset": "always" },
+  "android": { "allowMixedContent": false }
+}

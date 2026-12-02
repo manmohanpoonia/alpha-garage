@@ -81,3 +81,32 @@ To update the app later, drag the new `app` folder onto the same site's **Deploy
 
 The live site deploys automatically from the `main` branch of this repository (Netlify publishes the `app/` folder; see `netlify.toml`).
 Edit `source/garage-register.html`, then run `python3 build.py source/garage-register.html app` and commit both.
+
+## Real apps in VS Code (Mac, Windows, iPhone, Android)
+
+The desktop and phone apps open the live site, so every update you push shows up in them too. You only rebuild them when the app's icon, name or permissions change.
+
+**One-time setup on the Mac**
+
+1. Install **Node.js** (LTS) from nodejs.org, **VS Code** from code.visualstudio.com, **Xcode** from the App Store, and **Android Studio** from developer.android.com/studio.
+2. In VS Code: **File > Open Folder**, pick this project (or clone it with **Clone Git Repository** and paste `https://github.com/manmohanpoonia/alpha-garage.git`).
+3. Open **Terminal > New Terminal** and run `npm install`.
+
+**Desktop app (Mac and Windows)**
+
+- Try it: `npm run desktop`
+- Make the Mac installer: `npm run build:mac` (the `.dmg` appears in `dist-desktop/`)
+- Make the Windows installer: `npm run build:win` (best run on a Windows PC)
+
+**iPhone app**
+
+1. `npm run phone:sync`, then `npm run ios`. Xcode opens.
+2. In Xcode, click **App** on the left, then **Signing & Capabilities**, and pick your Apple ID under **Team**.
+3. Plug in the iPhone, pick it at the top, and press the ▶ button.
+4. A free Apple ID works for 7 days at a time. For a permanent install on your phones (and the manager's), join the Apple Developer Program ($99 US a year) and share it through TestFlight.
+
+**Android app**
+
+1. `npm run phone:sync`, then `npm run android`. Android Studio opens.
+2. Turn on **Developer options > USB debugging** on the phone, plug it in, and press ▶.
+3. To give the manager a file to install: **Build > Build App Bundle(s) / APK(s) > Build APK(s)**, then send them the `.apk`.

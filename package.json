@@ -1,0 +1,38 @@
+{
+  "name": "alpha-garage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alpha Garage Register: shop register, work orders, invoices, fleets and suppliers.",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "serve app -l 5173",
+    "desktop": "electron .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win",
+    "phone:setup": "cap add ios && cap add android && node scripts/native-permissions.js",
+    "phone:sync": "cap sync && node scripts/native-permissions.js",
+    "ios": "cap open ios",
+    "android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/filesystem": "8.1.5",
+    "@capacitor/ios": "8.6.2",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.2",
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1",
+    "serve": "14.2.4"
+  },
+  "build": {
+    "appId": "ca.alphaauto.garage",
+    "productName": "Alpha Garage",
+    "files": ["desktop/**/*", "package.json"],
+    "directories": { "buildResources": "resources", "output": "dist-desktop" },
+    "mac": { "category": "public.app-category.business", "icon": "resources/icon.png", "target": ["dmg"] },
+    "win": { "icon": "resources/icon.png", "target": ["nsis"] }
+  }
+}

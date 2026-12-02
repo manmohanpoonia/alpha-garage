@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Alpha Garage</string>
+    <string name="title_activity_main">Alpha Garage</string>
+    <string name="package_name">ca.alphaauto.garage</string>
+    <string name="custom_url_scheme">ca.alphaauto.garage</string>
+</resources>

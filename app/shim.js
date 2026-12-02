@@ -202,9 +202,20 @@
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", startObserver) : startObserver();
 
   /* ---------- downloads: normal browser download ---------- */
+  const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const downloads = {
     async save({ filename, data }) {
-      const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+      const blob = data instanceof Blob ? data : new Blob([data]);
+      if (native()) {
+        // Phone app: save the file, then open the share sheet (Save to Files, email, WhatsApp, print...)
+        const { Filesystem, Share } = window.Capacitor.Plugins;
+        const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(blob); });
+        const safe = (filename || "download").replace(/[\\/:*?"<>|]+/g, "").trim() || "download";
+        const w = await Filesystem.writeFile({ path: safe, data: b64, directory: "CACHE" });
+        try { await Share.share({ title: safe, files: [w.uri] }); } catch (e) { const x = new Error("cancelled"); x.code = "cancelled"; throw x; }
+        return { status: "saved" };
+      }
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = filename || "download"; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       return { status: "saved" };
@@ -222,7 +233,7 @@
   };
 
   /* ---------- desktop: install as an app (browser install prompt) ---------- */
-  let deferred = null, installed = window.matchMedia && matchMedia("(display-mode: standalone)").matches;
+  let deferred = null, installed = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || native() || /Electron/.test(navigator.userAgent);
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; });
   window.addEventListener("appinstalled", () => { installed = true; });
   const desktop = { install: {
