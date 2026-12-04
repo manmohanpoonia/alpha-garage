@@ -71,7 +71,7 @@ nav.tabs .sm{display:none}
 .bigbtns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}
 @media (max-width:1000px){.bigbtns{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .big.own{border-color:var(--warn)}.big.own svg{color:var(--warn)}
-@media (max-width:760px){nav.tabs a[data-r="register"]{display:none}}
+@media (max-width:760px){nav.tabs a{font-size:11.5px!important;padding:6px 2px!important;min-width:0}}
 body.mgr a[data-r="reports"]{display:none}
 details.more > summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;list-style:none;padding:4px 0}
 details.more > summary::-webkit-details-marker{display:none}
@@ -115,6 +115,7 @@ header.top .iconbtn{background:transparent;color:rgba(255,255,255,.8);border-col
 .card,.box,.stat,.big{transition:transform .08s ease,box-shadow .15s ease}button.card:active,.big:active{transform:scale(.985)}
 button.card:hover{box-shadow:0 4px 14px rgba(16,24,40,.08)}
 main{padding-block:16px}
+.regbtns{display:flex;gap:8px}@media (max-width:760px){.regbtns{width:100%}.regbtns .btn{flex:1}}
 .banner{border:1px solid var(--warn);background:var(--warn-soft);color:var(--ink);padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
 @media (max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -234,7 +235,7 @@ tfoot td{font-weight:700}
       <a href="#invoices" data-r="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h8"/></svg>Invoices</a>
       <a href="#fleets" data-r="fleets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h12v9H2zM14 10h4l3 3v3h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>Fleets</a>
       <a href="#suppliers" data-r="suppliers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Suppliers</a>
-      <a href="#register" data-r="register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/></svg>Register</a>
+      <a href="#register" data-r="register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/></svg><span class="lg">Cash register</span><span class="sm">Cash</span></a>
     </nav>
     <a class="iconbtn" href="#reports" data-r="reports" aria-label="Reports" title="Reports (owner)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></a>
     <a class="iconbtn" href="#shop-settings" data-r="shop-settings" aria-label="Shop settings" title="Shop settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
@@ -579,7 +580,7 @@ VIEWS.register = {
   mount: () => `
     <div class="toolbar"><div class="seg" role="group" aria-label="Period"><button data-rm="day" aria-pressed="${UI.regMode === "day"}">Day</button><button data-rm="month" aria-pressed="${UI.regMode === "month"}">Month</button></div>
       <input type="${UI.regMode === "day" ? "date" : "month"}" id="regDate" value="${UI.regMode === "day" ? UI.regDate : UI.regDate.slice(0, 7)}" style="max-width:190px">
-      <span class="grow"></span><button class="btn" id="newOut">+ Money out</button><button class="btn" id="newIn">+ Money in</button></div>
+      <span class="grow"></span><span class="regbtns"><button class="btn good" id="newIn">+ Money in</button><button class="btn" style="background:var(--bad);color:#fff;border-color:var(--bad)" id="newOut">+ Money out</button></span></div>
     <div class="stats" id="regStats"></div><div class="inout" id="regBody"></div>`,
   bind() {
     $$("[data-rm]").forEach(b => b.onclick = () => { UI.regMode = b.dataset.rm; mounted = null; renderView(); });
