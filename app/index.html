@@ -68,7 +68,7 @@ nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;text-de
 nav.tabs a svg{width:20px;height:20px}
 nav.tabs .sm{display:none}
 @media (max-width:760px){nav.tabs .lg{display:none}nav.tabs .sm{display:inline}}
-.bigbtns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.bigbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
 @media (max-width:1000px){.bigbtns{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .big.own{border-color:var(--warn)}.big.own svg{color:var(--warn)}
 @media (max-width:760px){nav.tabs a{font-size:11.5px!important;padding:6px 2px!important;min-width:0}}
@@ -545,7 +545,6 @@ VIEWS.today = {
       <button class="big in" data-b="in">${IC.in}<b>Receive money</b><small>Payment or cash job</small></button>
       <button class="big out" data-b="out">${IC.out}<b>Pay money</b><small>Supplier, wages, expense</small></button>
       <button class="big" data-b="si">${IC.inv}<b>Parts invoice</b><small>Take a picture</small></button>
-      <button class="big own" data-b="own"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg><b>Owner took cash</b><small>Cash out of the drawer</small></button>
       <button class="big ${cl ? "done" : ""}" data-b="close">${IC.close}<b>${cl ? "Day closed" : "Close day"}</b><small>${cl ? (Math.abs(num(cl.diff)) < 0.005 ? "Cash balanced" : (num(cl.diff) > 0 ? "Cash over by " : "Cash short by ") + money(Math.abs(num(cl.diff)))) : "Count the cash"}</small></button>`;
     const act = { wo: () => openWO(null), in: () => openReceive(), out: () => openPay(), own: () => openPay("Owner took cash"), si: () => openSI(null), close: () => openClosing(td) };
     $$("[data-b]").forEach(b => b.onclick = act[b.dataset.b]);
