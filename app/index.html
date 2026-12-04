@@ -191,6 +191,8 @@ tfoot td{font-weight:700}
   .line{grid-template-columns:50px minmax(0,1fr) 86px 26px;gap:4px;padding:5px}
   .line .ltype{font-size:10.5px}
 }
+details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::after{content:"+";font-size:22px;color:var(--muted);line-height:1}details.fold[open]>summary::after{content:"–"}details.fold[open]>summary{margin-bottom:10px}
+.quickpay{display:inline-block;margin-top:4px;padding:5px 10px;border-radius:999px;background:var(--good,#1d7a46);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer}
 .vanpick{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0 10px}
 .vanlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .vanrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
@@ -200,13 +202,17 @@ tfoot td{font-weight:700}
 /* Sheets */
 .scrim{position:fixed;inset:0;background:rgba(10,18,28,.45);z-index:40;display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;
   padding:calc(24px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
-.sheet{background:var(--bg);border-radius:14px;width:100%;max-width:860px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.sheet{background:var(--bg);border-radius:14px;width:100%;max-width:860px;box-shadow:var(--shadow);overflow:hidden;min-width:0;display:flex;flex-direction:column;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px)}
+.sheet > .sb{overflow-y:auto;flex:1 1 auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sheet > .sh,.sheet > .sf{flex:none}
+.sheet > .sb > *{flex-shrink:0}
+[hidden]{display:none!important}
 .sheet > .sh{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
 .sheet > .sh h2{font-size:22px;flex:1;min-width:0}
 .sheet > .sb{padding:16px;display:flex;flex-direction:column;gap:14px}
 .sheet > .sf{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;background:var(--surface);border-top:1px solid var(--line);justify-content:flex-end}
 .sheet > .sf .left{margin-right:auto;display:flex;gap:8px;flex-wrap:wrap}
-@media (max-width:560px){.scrim{padding:0;align-items:stretch}.sheet{border-radius:0;min-height:100%}.sheet > .sh{padding-top:calc(14px + env(safe-area-inset-top,0px))}.sheet > .sf{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));position:sticky;bottom:0}}
+@media (max-width:560px){.scrim{padding:0;align-items:stretch}.sheet{border-radius:0;height:100vh;height:100dvh;max-height:none}.sheet > .sh{padding-top:calc(14px + env(safe-area-inset-top,0px))}.sheet > .sf{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));position:sticky;bottom:0}}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .box > h3{font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -442,9 +448,9 @@ VIEWS.invoices = {
     if (!list.length) { $("#invList").innerHTML = `<div class="empty">${S.invoices.length ? "No invoices match." : "<h3>No invoices yet</h3>Tap + New invoice, or open a completed work order and tap Make invoice."}</div>`; return; }
     $("#invList").innerHTML = list.map(({ i, s }) => `<button class="card" data-inv="${esc(i.id)}">
       <div class="main"><div class="t"><span class="id">INV-${esc(i.number)}</span>${esc(i.billTo?.name || "")}</div>
-      <div class="s">${i.kind === "fleet" ? pill("fleet", "Fleet") + " " : ""}${esc(shortDate(i.date))}${i.vehicle ? " · " + esc(vehLabel(i.vehicle)) : ""}</div></div>
-      <div class="r">${pill(s.status)}<b>${money(s.total)}</b>${s.status === "partial" ? `<span class="s">${money(s.bal)} left</span>` : ""}</div></button>`).join("");
-    $$("[data-inv]").forEach(b => b.onclick = () => openInvoice(b.dataset.inv));
+      <div class="s">${i.kind === "fleet" ? pill("fleet", "Fleet") + " " : ""}${esc(shortDate(i.date))}${vehLabel(i.vehicle) ? " · " + esc(vehLabel(i.vehicle)) : ""}</div></div>
+      <div class="r">${pill(s.status)}<b>${money(s.total)}</b>${s.status === "partial" ? `<span class="s">${money(s.bal)} left</span>` : ""}${s.status !== "paid" && s.total > 0 ? `<span class="quickpay" role="button" tabindex="0" data-qpay="${esc(i.id)}">Got paid</span>` : ""}</div></button>`).join("");
+    $$("[data-inv]").forEach(b => b.onclick = e => { const q = e.target.closest("[data-qpay]"); if (q) { e.stopPropagation(); openTakePayment(q.dataset.qpay); return; } openInvoice(b.dataset.inv); });
   }
 };
 
@@ -763,23 +769,33 @@ function armDelete(btn, fn) { btn.onclick = () => { if (btn.classList.contains("
 const methodOpts = sel => METHODS.map(m => `<option ${m === sel ? "selected" : ""}>${m}</option>`).join("");
 
 /* line editor shared by work orders and invoices */
+// Part and labour names used before, with the last price charged, so typing a name fills the price.
+function lineMemory() {
+  const m = { part: new Map(), labour: new Map(), other: new Map() };
+  const docs = [...S.workorders.map(w => ({ d: w.dateOut || w.dateIn || "", ls: w.lines })), ...S.invoices.map(i => ({ d: i.date || "", ls: i.lines }))].sort((a, b) => a.d.localeCompare(b.d));
+  for (const x of docs) for (const l of x.ls || []) { const k = (l.desc || "").trim(); if (k && num(l.price)) (m[l.type] || m.other).set(k.toLowerCase(), { desc: k, price: num(l.price) }); }
+  return m;
+}
+function lineMemLists() { const m = lineMemory(); return Object.entries(m).map(([t, mp]) => `<datalist id="lineMem-${t}">${[...mp.values()].slice(-300).reverse().map(v => `<option value="${esc(v.desc)}">${money(v.price)}</option>`).join("")}</datalist>`).join(""); }
 function linesEditor(lines, readOnly) {
   const TL = { part: "Part", labour: "Labour", other: "Other" };
   const PH = { part: "Part name", labour: "Labour description", other: "Other charge" };
   return `<div class="lines" id="lines">${lines.map((l, i) => { const q = num(l.qty) || 1; return `<div class="line" data-i="${i}">
     <span class="ltype t-${esc(l.type || "other")}">${TL[l.type] || "Other"}</span>
-    <input class="desc" type="text" data-k="desc" value="${esc(l.desc)}" placeholder="${PH[l.type] || PH.other}" ${readOnly ? "disabled" : ""} aria-label="Description">
+    <input class="desc" type="text" data-k="desc" list="lineMem-${esc(l.type || "other")}" autocomplete="off" value="${esc(l.desc)}" placeholder="${PH[l.type] || PH.other}" ${readOnly ? "disabled" : ""} aria-label="Description">
     <span class="pq">${q !== 1 ? `<span class="muted q">${esc(q)} ×</span>` : ""}<input type="number" inputmode="decimal" step="0.01" data-k="price" value="${esc(l.price)}" placeholder="$ Price" ${readOnly ? "disabled" : ""} aria-label="Price" style="text-align:right"></span>
     ${readOnly ? "<span></span>" : `<button class="x" data-del="${i}" aria-label="Remove line">×</button>`}</div>`; }).join("")}</div>
-  ${readOnly ? "" : `<div class="row"><button class="btn small" data-add="part">+ Part</button><button class="btn small" data-add="labour">+ Labour</button><button class="btn small" data-add="other">+ Other charge</button></div>`}`;
+  ${readOnly ? "" : lineMemLists()}${readOnly ? "" : `<div class="row"><button class="btn small" data-add="part">+ Part</button><button class="btn small" data-add="labour">+ Labour</button><button class="btn small" data-add="other">+ Other charge</button></div>`}`;
 }
 function bindLines(root, getLines, onChange) {
   const draw = () => { $("#linesBox", root).innerHTML = linesEditor(getLines()); wire(); onChange(); };
   const wire = () => {
     $$("#lines .line", root).forEach(row => {
       const i = +row.dataset.i;
+      $$("[data-k=price]", row).forEach(inp => inp.addEventListener("focus", () => inp.select()));
       $$("[data-k]", row).forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
         const l = getLines()[i]; l[inp.dataset.k] = inp.type === "number" ? inp.value : inp.value;
+        if (inp.dataset.k === "desc" && (l.price === "" || l.price == null || l.price === 0)) { const hit = (lineMemory()[l.type] || new Map()).get(inp.value.trim().toLowerCase()); if (hit) { l.price = hit.price; const pi = $("[data-k=price]", row); if (pi) pi.value = hit.price; } }
         onChange();
       }));
     });
@@ -805,20 +821,20 @@ function openWO(id, preset) {
   const body = `
     <div class="box"><h3><span id="custH">${d.kind === "fleet" ? "Fleet" : "Customer"}</span> <div class="seg" role="group" aria-label="Customer type"><button data-kind="walkin" aria-pressed="${d.kind !== "fleet"}">Customer</button><button data-kind="fleet" aria-pressed="${d.kind === "fleet"}">Fleet</button></div></h3>
       <div id="custBox"></div>
-      <div class="grid g3">${vf("year", "Year", 'inputmode="numeric"')}${vf("make", "Make")}${vf("model", "Model")}${vf("plate", "Plate", 'list="plates"')}</div>
-      <details class="more" ${d.vehicle.vin || d.vehicle.odometer ? "open" : ""}><summary>More: VIN, odometer</summary><div class="grid g3">${vf("vin", "VIN")}${vf("odometer", "Odometer (km)", 'inputmode="numeric"')}</div></details>
+      <div class="grid g3" id="vehGrid">${vf("plate", "Plate", 'list="plates" autocapitalize="characters"')}</div>
+      <details class="more" ${d.vehicle.year || d.vehicle.make || d.vehicle.vin || d.vehicle.odometer ? "open" : ""}><summary>Vehicle details: year, make, model, VIN, odometer</summary><div class="grid g3">${vf("year", "Year", 'inputmode="numeric"')}${vf("make", "Make")}${vf("model", "Model")}${vf("vin", "VIN")}${vf("odometer", "Odometer (km)", 'inputmode="numeric"')}</div></details>
       <datalist id="plates">${[...new Set(S.workorders.map(w => w.vehicle?.plate).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
     </div>
-    <div class="box"><h3>Job</h3><div class="grid">
+    <div class="box"><h3>Work requested</h3><textarea id="wComplaint" rows="2" placeholder="e.g. brakes grinding, oil change, check engine light">${esc(d.complaint || "")}</textarea>
+      <details class="more"><summary>Date in & status · ${esc(shortDate(d.dateIn))} · ${esc(STATUS_LABEL[d.status] || "Open")}</summary><div class="grid">
       <label class="f">Date in<input type="date" id="wDateIn" value="${esc(d.dateIn || "")}"></label>
       <label class="f">Status<select id="wStatus" ${locked ? "disabled" : ""}>${[["open", "Open"], ["progress", "In progress"], ["waiting", "Waiting parts"], ["done", "Completed"]].map(([k, l]) => `<option value="${k}" ${d.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-      <label class="f full">Customer concern / work requested<textarea id="wComplaint">${esc(d.complaint || "")}</textarea></label>
-    </div></div>
+    </div></details></div>
     <div class="box"><h3>Parts & labour ${locked ? `<span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">Invoiced. Make changes on the invoice.</span>` : ""}</h3><div id="linesBox">${linesEditor(d.lines, locked)}</div><div id="woTotals"></div></div>
-    <div class="box"><h3>Supplier invoices for this job</h3><div id="woSI"></div></div>
-    <div class="box"><h3>Money already received for this job</h3><div id="woPaid"></div></div>
     <div class="box"><h3>Previous visits</h3><div id="woHist"></div></div>
-    <div class="box"><h3>Notes</h3><textarea id="wNotes" placeholder="Internal notes (not printed)">${esc(d.notes || "")}</textarea></div>`;
+    <details class="box fold" ${S.supplierInvoices.some(x => x.workOrderId === d.id) ? "open" : ""}><summary><h3>Supplier invoices for this job</h3></summary><div id="woSI"></div></details>
+    <details class="box fold"><summary><h3>Money already received</h3></summary><div id="woPaid"></div></details>
+    <details class="box fold" ${d.notes ? "open" : ""}><summary><h3>Notes</h3></summary><textarea id="wNotes" placeholder="Internal notes (not printed)">${esc(d.notes || "")}</textarea></details>`;
   const foot = `<div class="left">${existing && !locked ? `<button class="btn danger" id="wDel">Delete</button>` : ""}</div>
     <button class="btn" id="wCancel">Close</button>
     <button class="btn ${locked ? "" : ""}" id="wSave">Save</button>
@@ -863,6 +879,7 @@ function openWO(id, preset) {
           $("#wCPhone", root).oninput = e => d.customer.phone = e.target.value;
         }
         $$("#custBox [data-v]", root).forEach(i => i.oninput = () => d.vehicle[i.dataset.v] = i.value);
+        { const g = $("#vehGrid", root); if (g) g.hidden = d.kind === "fleet" && !d._vanNew; }
       };
       drawCust();
       $$("[data-kind]", root).forEach(b => b.onclick = () => { if (locked) return; d.kind = b.dataset.kind; $("#custH", root).textContent = d.kind === "fleet" ? "Fleet" : "Customer"; $$("[data-kind]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); drawCust(); });
