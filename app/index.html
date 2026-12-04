@@ -387,7 +387,7 @@ VIEWS.jobs = {
     if (q) list = list.filter(w => [("wo-" + w.number), woWho(w), vehLabel(w.vehicle), w.vehicle?.vin, w.complaint, w.customer?.phone].join(" ").toLowerCase().includes(q));
     if (!list.length) {
       $("#jobList").innerHTML = S.workorders.length ? `<div class="empty">No work orders match.</div>` :
-        `<div class="empty"><h3>No work orders yet</h3>When a car or fleet van comes in, create a work order. Add parts and labour as you go, then complete it to make the invoice.<br><button class="btn primary" data-act="newwo">+ New work order</button></div>`;
+        `<div class="empty"><h3>No work orders yet</h3>When a car or fleet van comes in, create a work order. Add parts and labour as you go, then mark it complete when the work is done.<br><button class="btn primary" data-act="newwo">+ New work order</button></div>`;
       const b = $("[data-act=newwo]"); if (b) b.onclick = () => openWO(null);
       return;
     }
@@ -410,7 +410,7 @@ VIEWS.invoices = {
       <div class="chips" role="group" aria-label="Status">${[["unpaid", "Unpaid"], ["paid", "Paid"], ["all", "All"]].map(([k, l]) => `<button class="chip" data-if="${k}" aria-pressed="${UI.invFilter === k}">${l}</button>`).join("")}</div>
       <div class="chips" role="group" aria-label="Customer type">${[["all", "Everyone"], ["walkin", "Walk-in"], ["fleet", "Fleet"]].map(([k, l]) => `<button class="chip" data-ik="${k}" aria-pressed="${UI.invKind === k}">${l}</button>`).join("")}</div>
       <input class="grow" type="search" id="invQ" placeholder="Search invoice #, name, plate" value="${esc(UI.invQ)}">
-      <button class="btn" id="newInv">+ Invoice without work order</button>
+      <button class="btn primary" id="newInv">+ New invoice</button>
     </div>
     <div class="list" id="invList"></div>`,
   bind() {
@@ -820,7 +820,7 @@ function openWO(id, preset) {
     <button class="btn" id="wCancel">Close</button>
     <button class="btn ${locked ? "" : ""}" id="wSave">Save</button>
     ${existing && d.status === "done" ? `<button class="btn" id="wReopen">Reopen</button><button class="btn" id="wBack">Comeback job</button>` : ""}
-    ${locked ? `<button class="btn primary" id="wInv">Open invoice</button>` : `<button class="btn good" id="wDone">Complete & create invoice</button>`}`;
+    ${locked ? `<button class="btn primary" id="wInv">Open invoice</button>` : d.status === "done" ? "" : `<button class="btn good" id="wDone">Mark complete</button>`}`;
   openSheet({
     title: `WO-${esc(d.number)}${existing ? "" : " · new"}`, body, foot,
     bind(root) {
@@ -932,21 +932,9 @@ function openWO(id, preset) {
       };
       drawHist(); $$("[data-v]", root).forEach(i => i.addEventListener("change", drawHist));
       if ($("#wDone", root)) $("#wDone", root).onclick = async () => {
-        collect();
-        if (!d.lines.length) { toast("Add parts or labour before completing"); return; }
         if (!valid()) return;
-        d.status = "done"; d.dateOut = today();
-        const invId = newId("invoices"); d.invoiceId = invId;
-        if (!(await doSave(true))) { d.status = "open"; d.invoiceId = ""; return; }
-        const f = d.kind === "fleet" ? byId("fleets", d.fleetId) : null;
-        const inv = {
-          number: nextNo("invoices", num(S.shop.invStart) || 1001), date: today(), kind: d.kind, fleetId: d.fleetId || "", workOrderId: d.id, workOrderNo: d.number,
-          billTo: f ? { name: f.name, contact: f.contact || "", phone: f.phone || "", email: f.email || "", address: f.address || "" } : { name: d.customer.name || "", phone: d.customer.phone || "", email: "", address: "" },
-          vehicle: { ...d.vehicle }, po: d.po || "", lines: clone(d.lines), hstRate: num(S.shop.hstRate), payments: [],
-          terms: d.kind === "fleet" ? (f?.terms || S.shop.fleetTerms || "") : "Due on pickup", notes: d.complaint ? "Work requested: " + d.complaint : ""
-        };
-        inv.payments = S.entries.filter(e => e.dir === "in" && !e.void && e.workOrderId === d.id).map(e => ({ date: e.date, method: e.method, amount: num(e.amount), ref: e.ref || "", at: e.createdAt || "", by: e.createdBy || "", entryId: e.id }));
-        try { await save("invoices", invId, inv); toast(`INV-${inv.number} created`); if (d.kind === "fleet") openInvoice(invId, inv); else openTakePayment(invId, inv); } catch (e) { }
+        const prev = d.status; d.status = "done"; d.dateOut = today();
+        if (await doSave(true)) { toast(`WO-${d.number} completed`); closeSheet(); } else { d.status = prev; d.dateOut = ""; }
       };
     },
     refresh() { sheet.drawSI && sheet.drawSI(); }
@@ -956,11 +944,12 @@ function openWO(id, preset) {
 /* ---------- invoice sheet ---------- */
 function openInvoice(id, fresh) {
   const existing = id && (byId("invoices", id) || fresh);
-  const d = existing ? clone(existing) : { number: nextNo("invoices", num(S.shop.invStart) || 1001), date: today(), kind: "walkin", billTo: { name: "" }, vehicle: {}, lines: [], hstRate: num(S.shop.hstRate), payments: [], terms: "Due on pickup", notes: "" };
+  const d = existing ? clone(existing) : { number: nextNo("invoices", num(S.shop.invStart) || 1001), date: today(), kind: "fleet", fleetId: "", billTo: { name: "" }, vehicle: {}, lines: [{ type: "part", desc: "", qty: 1, price: "" }, { type: "labour", desc: "", qty: 1, price: "" }], hstRate: num(S.shop.hstRate), payments: [], terms: S.shop.fleetTerms || "Net 30", notes: "" };
   d.id = id || newId("invoices"); d.lines ||= []; d.payments ||= []; d.billTo ||= {}; d.vehicle ||= {};
   const bt = (k, l, t = "text") => `<label class="f">${l}<input type="${t}" data-b="${k}" value="${esc(d.billTo[k] || "")}"></label>`;
   const vv = (k, l) => `<label class="f">${l}<input type="text" data-vv="${k}" value="${esc(d.vehicle[k] || "")}"></label>`;
   const body = `
+    <div class="box"><h3><span id="iWhoH">${d.kind === "fleet" ? "Fleet" : "Customer"}</span> <div class="seg" role="group" aria-label="Customer type"><button data-ikind="walkin" aria-pressed="${d.kind !== "fleet"}">Customer</button><button data-ikind="fleet" aria-pressed="${d.kind === "fleet"}">Fleet</button></div></h3><div id="iWho"></div></div>
     <div class="box"><h3>Parts & labour</h3><div id="linesBox">${linesEditor(d.lines)}</div>
       <div id="iTotals"></div></div>
     <div class="box"><h3>Payments <span id="iStatus"></span></h3><div id="iPays"></div>
@@ -988,6 +977,46 @@ function openInvoice(id, fresh) {
     bind(root) {
       $$("[data-b]", root).forEach(i => i.oninput = () => d.billTo[i.dataset.b] = i.value);
       $$("[data-vv]", root).forEach(i => i.oninput = () => d.vehicle[i.dataset.vv] = i.value);
+      const fillBV = () => { $$("[data-b]", root).forEach(i => i.value = d.billTo[i.dataset.b] || ""); $$("[data-vv]", root).forEach(i => i.value = d.vehicle[i.dataset.vv] || ""); $("#iTerms", root).value = d.terms || ""; };
+      const vansOf = () => S.vehicles.filter(v => v.fleetId === d.fleetId).sort((a, b) => String(a.unit || "").localeCompare(String(b.unit || ""), undefined, { numeric: true }));
+      const drawWho = () => {
+        const W = $("#iWho", root); const pv = d.vehicleId && byId("vehicles", d.vehicleId);
+        if (d.kind !== "fleet") {
+          W.innerHTML = `<div class="grid"><label class="f">Customer name<input type="text" id="iCName" value="${esc(d.billTo.name || "")}"></label><label class="f">Phone<input type="tel" id="iCPhone" value="${esc(d.billTo.phone || "")}"></label>
+            <label class="f">Plate<input type="text" id="iCPlate" value="${esc(d.vehicle.plate || "")}"></label><label class="f">Vehicle (year, make, model)<input type="text" id="iCCar" value="${esc([d.vehicle.year, d.vehicle.make, d.vehicle.model].filter(Boolean).join(" "))}"></label></div>`;
+          $("#iCName", root).oninput = e => { d.billTo.name = e.target.value; fillBV(); };
+          $("#iCPhone", root).oninput = e => { d.billTo.phone = e.target.value; fillBV(); };
+          $("#iCPlate", root).oninput = e => { d.vehicle.plate = e.target.value.toUpperCase(); fillBV(); };
+          $("#iCCar", root).oninput = e => { const m = e.target.value.trim().match(/^(\d{4})?\s*(\S+)?\s*(.*)$/) || []; d.vehicle.year = m[1] || ""; d.vehicle.make = m[2] || ""; d.vehicle.model = m[3] || ""; fillBV(); };
+          return;
+        }
+        W.innerHTML = `<label class="f">Fleet<select id="iFleet"><option value="">Choose…</option>${S.fleets.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "")).map(f => `<option value="${esc(f.id)}" ${f.id === d.fleetId ? "selected" : ""}>${esc(f.name)}</option>`).join("")}<option value="__new" ${d.fleetId === "__new" ? "selected" : ""}>+ New fleet…</option></select></label>
+          ${d.fleetId === "__new" ? `<label class="f">New fleet name<input type="text" id="iNewFleet" value="${esc(d._newFleet || "")}" placeholder="e.g. Metro Courier Ltd"></label>` : ""}
+          ${!d.fleetId ? "" : pv ? `<div class="vanpick"><div><b>${esc(vehLabel(pv))}</b>${pv.vin ? `<div class="muted" style="font-size:13px">VIN ${esc(pv.vin)}</div>` : ""}</div><button class="btn small" id="iVanChange">Change van</button></div>` :
+            d._vanNew ? `<div class="vanpick"><div><b>New van</b><div class="muted" style="font-size:13px">Saved under this fleet.</div></div><button class="btn small" id="iVanChange">Pick existing van</button></div>
+              <div class="grid g3"><label class="f">Unit #<input type="text" data-nv="unit" value="${esc(d.vehicle.unit || "")}"></label><label class="f">Plate<input type="text" data-nv="plate" value="${esc(d.vehicle.plate || "")}"></label><label class="f">VIN<input type="text" data-nv="vin" value="${esc(d.vehicle.vin || "")}"></label></div>` :
+            `<label class="f">Van<input type="search" id="iVanQ" value="${esc(d._vq || "")}" placeholder="Search unit #, plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="iVanList"></div>`}`;
+        $("#iFleet", root).onchange = e => { d.fleetId = e.target.value; d.vehicleId = ""; d._vanNew = false; d._vq = ""; d.vehicle = { odometer: d.vehicle.odometer || "" };
+          const f = byId("fleets", d.fleetId); d.billTo = f ? { name: f.name || "", contact: f.contact || "", phone: f.phone || "", email: f.email || "", address: f.address || "" } : { name: "" }; if (f) d.terms = f.terms || S.shop.fleetTerms || d.terms;
+          fillBV(); drawWho(); if (d.fleetId === "__new") $("#iNewFleet", root)?.focus(); else $("#iVanQ", root)?.focus(); };
+        if ($("#iNewFleet", root)) $("#iNewFleet", root).oninput = e => { d._newFleet = e.target.value; d.billTo.name = e.target.value; fillBV(); };
+        if ($("#iVanChange", root)) $("#iVanChange", root).onclick = () => { d.vehicleId = ""; d._vanNew = false; d.vehicle = { odometer: d.vehicle.odometer || "" }; fillBV(); drawWho(); $("#iVanQ", root)?.focus(); };
+        $$("[data-nv]", root).forEach(i => i.oninput = () => { d.vehicle[i.dataset.nv] = i.dataset.nv === "unit" ? i.value : i.value.toUpperCase(); fillBV(); });
+        const drawVans = () => {
+          const box = $("#iVanList", root); if (!box) return;
+          const q = (d._vq || "").trim().toLowerCase();
+          const list = vansOf().filter(v => !q || [v.unit, v.plate, v.vin, v.make, v.model].join(" ").toLowerCase().includes(q));
+          box.innerHTML = list.slice(0, q ? 30 : 8).map(v => `<button type="button" class="vanrow" data-vid="${esc(v.id)}"><b>${esc(v.unit ? "Unit " + v.unit : v.plate || "Van")}</b><span class="muted">${esc([[v.year, v.make, v.model].filter(Boolean).join(" "), v.unit ? v.plate : "", v.vin ? "VIN …" + String(v.vin).slice(-6) : ""].filter(Boolean).join(" · "))}</span></button>`).join("")
+            + (!q && list.length > 8 ? `<div class="muted" style="font-size:13px;padding:4px 2px">Type to search all ${list.length} vans</div>` : "")
+            + `<button type="button" class="vanrow add" id="iVanNew">+ Add new van${q ? ` "${esc(d._vq.trim())}"` : ""}</button>`;
+          $$("[data-vid]", box).forEach(b => b.onclick = () => { const v = byId("vehicles", b.dataset.vid); d.vehicleId = v.id; d._vq = ""; d.vehicle = { odometer: d.vehicle.odometer || "", unit: v.unit || "", year: v.year || "", make: v.make || "", model: v.model || "", plate: v.plate || "", vin: v.vin || "" }; fillBV(); drawWho(); });
+          $("#iVanNew", box).onclick = () => { const t = (d._vq || "").trim(); d._vanNew = true; d.vehicleId = ""; d.vehicle = { odometer: d.vehicle.odometer || "" }; if (t) { if (/^\d{1,5}$/.test(t)) d.vehicle.unit = t; else if (t.length >= 11) d.vehicle.vin = t.toUpperCase(); else d.vehicle.plate = t.toUpperCase(); } d._vq = ""; fillBV(); drawWho(); $("[data-nv=unit]", root)?.focus(); };
+        };
+        if ($("#iVanQ", root)) { $("#iVanQ", root).oninput = e => { d._vq = e.target.value; drawVans(); }; drawVans(); }
+      };
+      drawWho();
+      $$("[data-ikind]", root).forEach(b => b.onclick = () => { if (d.kind === b.dataset.ikind) return; d.kind = b.dataset.ikind; $("#iWhoH", root).textContent = d.kind === "fleet" ? "Fleet" : "Customer"; $$("[data-ikind]", root).forEach(x => x.setAttribute("aria-pressed", x === b));
+        d.fleetId = ""; d.vehicleId = ""; d._vanNew = false; d.billTo = { name: "" }; d.vehicle = {}; d.terms = d.kind === "fleet" ? (S.shop.fleetTerms || "Net 30") : "Due on pickup"; fillBV(); drawWho(); });
       $("#iDate", root).oninput = e => d.date = e.target.value;
       $("#iTerms", root).oninput = e => d.terms = e.target.value;
       $("#iPO", root).oninput = e => d.po = e.target.value;
@@ -1009,9 +1038,19 @@ function openInvoice(id, fresh) {
       };
       bindLines(root, () => d.lines, show); show();
       async function doSave(quiet) {
-        if (!(d.billTo.name || "").trim()) { toast("Add who the invoice is for"); return false; }
+        if (d.kind === "fleet" && !d.fleetId) { toast("Choose the fleet"); return false; }
+        if (!(d.billTo.name || "").trim()) { toast(d.kind === "fleet" ? "Type the new fleet's name" : "Add the customer's name"); return false; }
         d.lines = cleanLines(d.lines);
-        const { id: _i, ...data } = d;
+        if (d.kind === "fleet" && d.fleetId === "__new") {
+          const fid = newId("fleets"); const nf = { name: d.billTo.name.trim(), contact: "", phone: "", email: "", address: "", terms: S.shop.fleetTerms || "Net 30" };
+          try { await save("fleets", fid, nf); if (!byId("fleets", fid)) S.fleets.push({ ...nf, id: fid }); d.fleetId = fid; delete d._newFleet; } catch (e) { return false; }
+        }
+        if (d.kind === "fleet" && !d.vehicleId && (d.vehicle.unit || d.vehicle.plate || d.vehicle.vin)) {
+          const vid = newId("vehicles"); const v = { fleetId: d.fleetId, unit: d.vehicle.unit || "", year: d.vehicle.year || "", make: d.vehicle.make || "", model: d.vehicle.model || "", plate: d.vehicle.plate || "", vin: d.vehicle.vin || "" };
+          try { await save("vehicles", vid, v); if (!byId("vehicles", vid)) S.vehicles.push({ ...v, id: vid }); d.vehicleId = vid; d._vanNew = false; } catch (e) { return false; }
+        }
+        if (d.kind !== "fleet") d.fleetId = "";
+        const { id: _i, _vq, _vanNew, _newFleet, ...data } = d;
         try { await save("invoices", d.id, data); if (!quiet) toast("Invoice saved"); return true; } catch (e) { return false; }
       }
       $("#pAdd", root).onclick = async () => {
