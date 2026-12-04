@@ -35,6 +35,7 @@
         const w = document.createElement("div");
         w.id = "loginWrap";
         w.innerHTML = `<form id="loginForm" autocomplete="on">
+          <img src="logo.png" alt="" style="width:100%;max-width:260px;display:block;margin:0 auto 14px;border-radius:10px">
           <h1>${esc(cfg.appName || "Garage Register")}</h1>
           <p>Sign in to continue.</p>
           <label>Email<input type="email" id="lgEmail" autocomplete="username" required></label>
