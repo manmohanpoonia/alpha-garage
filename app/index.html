@@ -598,7 +598,7 @@ VIEWS.today = {
     $("#bigBtns").innerHTML = `
       <button class="big wo" data-b="wo">${IC.wo}<b>Car in</b><small>New work order</small></button>
       <button class="big in" data-b="in">${IC.in}<b>Receive money</b><small>Payment or cash job</small></button>
-      <button class="big out" data-b="out">${IC.out}<b>Pay money</b><small>Supplier, wages, expense</small></button>
+      <button class="big out" data-b="out">${IC.out}<b>Money out</b><small>Bills, wages, owner</small></button>
       <button class="big" data-b="si">${IC.inv}<b>Supplier bill</b><small>Picture or cash</small></button>
       <button class="big ${cl ? "done" : ""}" data-b="close">${IC.close}<b>${cl ? "Day closed" : "Close day"}</b><small>${cl ? (Math.abs(num(cl.diff)) < 0.005 ? "Cash balanced" : (num(cl.diff) > 0 ? "Cash over by " : "Cash short by ") + money(Math.abs(num(cl.diff)))) : "Count the cash"}</small></button>`;
     const act = { wo: () => openWO(null), in: () => openReceive(), out: () => openPay(), own: () => openPay("Owner took cash"), si: () => openSI(null), close: () => openClosing(td) };
@@ -1190,7 +1190,7 @@ function openInvoice(id, fresh) {
       $("#iSave", root).onclick = async () => { if (await doSave()) closeSheet(); };
       $("#iClose", root).onclick = closeSheet;
       $("#iPdf", root).onclick = async () => { d.lines = cleanLines(d.lines); await savePDF(invoicePDF(d), `INV-${d.number} ${d.billTo.name || ""}.pdf`); };
-      $("#iSend", root).onclick = async () => { d.lines = cleanLines(d.lines); if (!(await doSave(true))) return; await sendInvoice(d); };
+      $("#iSend", root).onclick = () => { d.lines = cleanLines(d.lines); if (!(d.billTo.name || "").trim()) { toast("Add who the invoice is for first"); return; } sendInvoice(d); doSave(true); };
       if ($("#iDel", root)) armVoid($("#iDel", root), async why => {
         const cur = byId("invoices", d.id); if (!cur) { closeSheet(); return; }
         for (const p of (cur.payments || [])) if (!p.entryId && !p.void) await save("entries", newId("entries"), { dir: "in", date: p.date, method: p.method, amount: num(p.amount), ref: p.ref || "", party: cur.billTo?.name || "", category: "Payment from voided INV-" + cur.number, desc: vehLabel(cur.vehicle), workOrderId: cur.workOrderId || "", createdAt: p.at || new Date().toISOString(), createdBy: p.by || ME }).catch(() => {});
@@ -1206,21 +1206,24 @@ function openInvoice(id, fresh) {
 
 /* ---------- PDF ---------- */
 // Send: on a phone this opens the share sheet (email, WhatsApp, text) with the PDF attached.
-// Where that isn't possible, the PDF is saved and an email to the customer opens ready to attach it.
-async function sendInvoice(inv) {
+// The share menu must open in the same tap, so nothing is awaited before navigator.share.
+function sendInvoice(inv) {
   const blob = invoicePDF(inv); if (!blob) return;
   const s = invState(inv), sh = S.shop, to = (inv.billTo?.email || "").trim();
   const name = `INV-${inv.number} ${(inv.billTo?.name || "").replace(/[\\/:*?"<>|]+/g, "")}`.trim() + ".pdf";
   const subject = `Invoice ${inv.number} from ${sh.name || "us"}`;
   const body = `Hello${inv.billTo?.contact ? " " + inv.billTo.contact : ""},\n\nPlease find invoice ${inv.number} attached${vehLabel(inv.vehicle) ? " for " + vehLabel(inv.vehicle) : ""}.\n${s.bal > 0.004 ? `Amount due: ${money(s.bal)}${inv.terms ? " (" + inv.terms + ")" : ""}.` : "This invoice is paid in full. Thank you."}\n\nThank you for your business.\n${sh.name || ""}\n${sh.phone || ""}`;
-  try {
-    const file = new File([blob], name, { type: "application/pdf" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: subject, text: body }); markSent(inv, "shared"); return; }
-  } catch (e) { if (e && e.name === "AbortError") return; }
-  await savePDF(blob, name);
-  location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + "\n\n(PDF attached)")}`;
-  toast(to ? `PDF saved. Attach it to the email to ${to}.` : "PDF saved. Attach it to the email. Tip: add the customer's email under Bill to.");
-  markSent(inv, "email");
+  const file = new File([blob], name, { type: "application/pdf" });
+  const viaEmail = () => { savePDF(blob, name); setTimeout(() => { location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + "\n\n(PDF attached)")}`; }, 400); toast(to ? `PDF saved. Attach it to the email to ${to}.` : "PDF saved. Attach it to the email."); markSent(inv, "email"); };
+  const share = () => navigator.share({ files: [file], title: subject, text: body }).then(() => { markSent(inv, "shared"); toast("Invoice sent"); });
+  let can = false; try { can = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { }
+  if (!can) { viaEmail(); return; }
+  share().catch(e => {
+    if (e && e.name === "AbortError") return;
+    // the phone wanted a fresh tap: offer one big button that shares straight away
+    openSheet({ title: "Send invoice", body: `<div class="box"><p style="margin:0 0 10px">INV-${esc(inv.number)} is ready.</p><button class="btn good" id="shGo" style="width:100%;padding:16px;font-size:17px">Share invoice PDF</button><button class="btn" id="shMail" style="width:100%;margin-top:8px">Email it instead</button></div>`, foot: `<button class="btn" id="shBack">Back</button>`,
+      bind(root) { $("#shGo", root).onclick = () => share().then(() => openInvoice(inv.id)).catch(() => {}); $("#shMail", root).onclick = () => viaEmail(); $("#shBack", root).onclick = () => openInvoice(inv.id); } });
+  });
 }
 async function markSent(inv, how) { const cur = byId("invoices", inv.id); if (!cur) return; const c = clone(cur); delete c.id; c.sent = [...(c.sent || []), { at: new Date().toISOString(), by: ME, how }]; await save("invoices", inv.id, c).catch(() => {}); }
 async function savePDF(blob, filename) {
@@ -1728,34 +1731,45 @@ function openReceive() {
 }
 
 function openPay(preCat) {
-  let mode = "sup"; const sel = new Set();
-  const cats = ["Wages", "Employee advance", "Rent", "Utilities", "Tools & equipment", "Shop supplies", "Parts (no invoice)", "Fuel", "Insurance", "Owner took cash", "Bank deposit", "Other expense"];
+  let cat = ""; const sel = new Set();
+  const CATS = ["Supplier bill", "Wages", "Rent", "Shop supplies", "Fuel", "Owner took cash", "Bank deposit", "Other"];
+  const WHO = { Wages: "Employee name", Rent: "Landlord", "Shop supplies": "Store", Fuel: "Gas station", Other: "Paid to" };
   openSheet({
-    title: "Pay money",
-    body: `<div class="seg" role="group"><button data-md="sup" aria-pressed="true">Supplier invoice</button><button data-md="other" aria-pressed="false">Other payment</button></div>
-      <div class="box" id="pyInv"><h3>Which supplier invoices?</h3><div class="picklist" id="pyList"></div><div class="row"><button class="btn small" id="pyNewSI">+ Supplier invoice not in the list</button></div></div>
-      <div class="box" id="pyOther" hidden><div class="grid"><label class="f">Paid to<input type="text" id="pyTo" placeholder="Name"></label>
-        <label class="f">Type<input type="text" id="pyCat" list="pyCats" placeholder="Wages, rent…"></label><datalist id="pyCats">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
-        <div class="full methods" id="pyQuick">${["Owner took cash", "Wages", "Employee advance", "Shop supplies", "Parts (no invoice)", "Bank deposit"].map(c => `<button type="button" data-qc="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("")}</div>
-        <label class="f full">What for<input type="text" id="pyDesc"></label></div></div>
-      <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="pyAmt" class="bigamt" placeholder="0.00">${chipsHTML("pyM", PAY_METHODS, "Cash")}
-        <div class="grid"><label class="f">Reference (optional)<input type="text" id="pyRef" placeholder="Cheque #, card last 4"></label><label class="f">Date<input type="date" id="pyDate" value="${today()}"></label></div></div>`,
+    title: "Money out",
+    body: `<div class="box"><h3>What for?</h3><div class="methods supchips" id="pyCats">${CATS.map(c => `<button type="button" data-qc="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("")}</div></div>
+      <div class="box" id="pyInv" hidden><h3>Paying a supplier bill</h3><div class="picklist" id="pyList"></div>
+        <div class="row"><button class="btn" id="pyNewSI">+ New supplier bill (picture or cash)</button></div></div>
+      <div id="pyRest" hidden>
+        <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="pyAmt" class="bigamt" placeholder="0.00">
+          <div class="grid" id="pyWhoRow"><label class="f" id="pyToL">Paid to<input type="text" id="pyTo"></label><label class="f">Note<input type="text" id="pyDesc" placeholder="optional"></label></div></div>
+        <div class="box"><h3>How was it paid?</h3>${chipsHTML("pyM", PAY_METHODS, "Cash")}</div>
+        <details class="box fold"><summary><h3>Date or reference</h3></summary><div class="grid"><label class="f">Date<input type="date" id="pyDate" value="${today()}"></label><label class="f">Reference<input type="text" id="pyRef" placeholder="Cheque #, card last 4"></label></div></details>
+      </div>`,
     foot: `<button class="btn" id="pyClose">Cancel</button><button class="btn" style="background:var(--bad);color:#fff;border-color:var(--bad)" id="pyGo">Save money out</button>`,
     bind(root) {
       const getM = bindChips(root, "pyM");
-      $$("[data-md]", root).forEach(b => b.onclick = () => { mode = b.dataset.md; $$("[data-md]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); $("#pyInv", root).hidden = mode !== "sup"; $("#pyOther", root).hidden = mode === "sup"; $("#pyAmt", root).readOnly = false; });
+      const pick = c => {
+        cat = c; $$("[data-qc]", root).forEach(x => x.setAttribute("aria-pressed", x.dataset.qc === c));
+        const sup = c === "Supplier bill"; $("#pyInv", root).hidden = !sup; $("#pyRest", root).hidden = false;
+        $("#pyWhoRow", root).hidden = sup; $("#pyToL", root).hidden = c === "Owner took cash" || c === "Bank deposit";
+        $("#pyToL", root).firstChild.textContent = WHO[c] || "Paid to"; $("#pyDesc", root).placeholder = c === "Other" ? "What was it for? (required)" : "optional";
+        if (c === "Owner took cash" || c === "Bank deposit") $('#pyM [data-m="Cash"]', root).click();
+        if (sup) sheet.refresh(); else setTimeout(() => $("#pyAmt", root).focus(), 30);
+      };
+      $$("[data-qc]", root).forEach(b => b.onclick = () => pick(b.dataset.qc));
       $("#pyNewSI", root).onclick = () => openSI(null);
       sheet.isOwn = () => false;
-      $$("[data-qc]", root).forEach(b => b.onclick = () => { $("#pyCat", root).value = b.dataset.qc; $$("[data-qc]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); if (b.dataset.qc === "Owner took cash") { $("#pyTo", root).value = "Owner"; $$("#pyM [data-m]", root).forEach(x => { if (x.dataset.m === "Cash") x.click(); }); } });
-      if (preCat) { $('[data-md="other"]', root).click(); const q = $$("[data-qc]", root).find(b => b.dataset.qc === preCat); if (q) q.click(); else $("#pyCat", root).value = preCat; setTimeout(() => $("#pyAmt", root).focus(), 50); }
+      if (preCat) pick(CATS.includes(preCat) ? preCat : "Other");
       $("#pyClose", root).onclick = closeSheet;
       $("#pyGo", root).onclick = async () => {
-        const amt = r2(num($("#pyAmt", root).value)); if (amt <= 0) { toast("Enter the amount"); return; }
+        if (!cat) { toast("Tap what the money is for"); return; }
+        const amt = r2(num($("#pyAmt", root).value)); if (amt <= 0) { toast("Enter the amount"); $("#pyAmt", root).focus(); return; }
         const date = $("#pyDate", root).value || today(), method = getM(), ref = $("#pyRef", root).value.trim();
+        if (!method) { toast("Tap how it was paid"); return; }
         $("#pyGo", root).disabled = true;
         try {
-          if (mode === "sup") {
-            const xs = [...sel].map(id => byId("supplierInvoices", id)).filter(Boolean); if (!xs.length) { toast("Pick the supplier invoices being paid"); $("#pyGo", root).disabled = false; return; }
+          if (cat === "Supplier bill") {
+            const xs = [...sel].map(id => byId("supplierInvoices", id)).filter(Boolean); if (!xs.length) { toast("Tap the bill you're paying, or + New supplier bill"); $("#pyGo", root).disabled = false; return; }
             const tot = r2(xs.reduce((a, x) => a + siOwed(x), 0)); if (amt > tot + 0.004) { toast(`That's more than the ${money(tot)} owing on the bills you picked`); $("#pyGo", root).disabled = false; return; }
             const at = new Date().toISOString(); const credits = xs.filter(x => num(x.total) < 0), bills = xs.filter(x => num(x.total) >= 0).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
             let left = r2(amt + credits.reduce((a, x) => a - siOwed(x), 0));
@@ -1765,18 +1779,19 @@ function openPay(preCat) {
               if (full) Object.assign(c, { paid: true, paidDate: date, method, ref, paidAt: at, paidBy: ME });
               await save("supplierInvoices", x.id, c); }
           } else {
-            const cat = $("#pyCat", root).value.trim(); if (!cat && !$("#pyDesc", root).value.trim()) { toast("Say what the payment was for"); $("#pyGo", root).disabled = false; return; }
-            if (cat === "Owner took cash" && sheet.isOwn()) { toast("Owner took cash comes out of the drawer. Untick the home-cash button."); $("#pyGo", root).disabled = false; return; }
-            await save("entries", newId("entries"), { dir: "out", date, party: $("#pyTo", root).value.trim(), category: cat, desc: $("#pyDesc", root).value.trim(), method: sheet.isOwn() ? OWNER_CASH : method, amount: amt, ref });
+            const desc = $("#pyDesc", root).value.trim();
+            if (cat === "Other" && !desc) { toast("Say what the payment was for"); $("#pyDesc", root).focus(); $("#pyGo", root).disabled = false; return; }
+            const party = cat === "Owner took cash" ? "Owner" : cat === "Bank deposit" ? "Bank" : $("#pyTo", root).value.trim();
+            await save("entries", newId("entries"), { dir: "out", date, party, category: cat === "Other" ? "Other expense" : cat, desc, method, amount: amt, ref });
           }
-          toast(`${money(amt)} paid (${mode !== "sup" && sheet.isOwn() ? "from owner's cash" : method})`); closeSheet();
+          toast(`${money(amt)} out · ${cat} (${method})`); closeSheet();
         } catch (e) { $("#pyGo", root).disabled = false; }
       };
     },
     refresh() {
       const box = $("#pyList"); if (!box) return;
       const list = S.supplierInvoices.filter(x => !x.paid).sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || "") || (a.date || "").localeCompare(b.date || ""));
-      box.innerHTML = list.length ? list.map(x => `<label><input type="checkbox" data-pk="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""}><span class="main"><b>${esc(x.supplierName)}</b> <span class="muted">#${esc(x.invoiceNo || "")}${x.credit ? " · credit" : ""}</span><small>${esc(shortDate(x.date))}${siPaidSoFar(x) ? " · part paid" : ""}</small></span><b class="money">${money(siOwed(x))}</b></label>`).join("") + `<div class="muted" style="font-size:12.5px">Paying only part? Change the amount below. The rest stays owing.</div>` : `<div class="muted">No unpaid supplier invoices.</div>`;
+      box.innerHTML = list.length ? list.map(x => `<label><input type="checkbox" data-pk="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""}><span class="main"><b>${esc(x.supplierName)}</b> <span class="muted">${x.invoiceNo ? "#" + esc(x.invoiceNo) : ""}${x.credit ? " · credit" : ""}</span><small>${esc(shortDate(x.date))}${siPaidSoFar(x) ? " · part paid" : ""}</small></span><b class="money">${money(siOwed(x))}</b></label>`).join("") + `<div class="muted" style="font-size:12.5px">Tap the bill. Paying only part? Change the amount below.</div>` : `<div class="muted">No unpaid supplier bills. Just bought parts? Tap + New supplier bill.</div>`;
       $$("[data-pk]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.pk) : sel.delete(c.dataset.pk); const t = r2([...sel].reduce((a, id) => a + siOwed(byId("supplierInvoices", id) || { paid: true }), 0)); $("#pyAmt").value = t ? t.toFixed(2) : ""; });
     }
   });
