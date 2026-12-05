@@ -77,7 +77,8 @@ nav.tabs .sm{display:none}
 @media (max-width:1000px){.bigbtns{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .big.own{border-color:var(--warn)}.big.own svg{color:var(--warn)}
 @media (max-width:760px){nav.tabs a{font-size:11.5px!important;padding:6px 2px!important;min-width:0}}
-body.mgr a[data-r="reports"]{display:none}
+body.mgr a[data-r="reports"]{display:none}body.mgr .ownonly{display:none!important}body:not(.mgr) .mgronly{display:none!important}
+.acclist{display:flex;flex-direction:column;gap:8px}.accrow{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.accrow .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;flex-wrap:wrap}.accrow .who b{display:block}.accrow .who span{font-size:13px;color:var(--muted);word-break:break-all}.accrow .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.accrow .pwrow{display:flex;gap:6px;flex-wrap:wrap}.accrow .pwrow input{flex:1;min-width:160px}.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600;margin-left:6px}
 details.more > summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;list-style:none;padding:4px 0}
 details.more > summary::-webkit-details-marker{display:none}
 details.more[open] > summary{margin-bottom:8px}
@@ -773,11 +774,21 @@ VIEWS["shop-settings"] = {
       <label class="f">Fleet payment terms<input type="text" id="s_fleetTerms"></label>
       <label class="f">First invoice number<input type="number" inputmode="numeric" id="s_invStart"></label>
       <label class="f full">Note at bottom of invoices<textarea id="s_footer" rows="2"></textarea></label>
-    </div><div class="row"><button class="btn primary" id="saveShop">Save shop details</button></div></div>
+    </div><div class="row"><button class="btn primary ownonly" id="saveShop">Save shop details</button><span class="muted mgronly" style="font-size:13px">Only an owner can change these.</span></div></div>
     <div class="box" style="max-width:720px;margin-top:14px"><h3>Install the app</h3>
-      <div><b>Computer:</b> <span id="deskInstall" class="muted">Open the app in Chrome or Edge and click the install icon at the right end of the address bar. It gets its own window and desktop icon.</span></div>
-      <div><b>Manager's phone:</b> <span class="muted">Open the app's web address in Safari (iPhone) or Chrome (Android), then choose Share or the ⋮ menu, then Add to Home Screen. The Take picture button on supplier invoices opens the phone's camera.</span></div></div>
-    <div class="box" style="max-width:720px;margin-top:14px"><h3>Who can use this app</h3><div class="muted">Each person signs in with their own email and password. To add your manager, create a login for them in Supabase and add them to the staff list (README, step 4). Anyone not on the staff list can't see anything.</div></div>`,
+      <div><b>Phone:</b> <span class="muted">Open the app and tap <b>Install</b> on the bar at the bottom. On iPhone, use Safari: tap Share, then Add to Home Screen. It opens full screen like a normal app.</span></div>
+      <div style="margin-top:6px"><b>Computer:</b> <span id="deskInstall" class="muted">In Chrome or Edge, click the install icon at the right end of the address bar. It gets its own window and desktop icon.</span></div></div>
+    <div class="box" style="max-width:720px;margin-top:14px"><h3>My login</h3><div id="meBox" class="muted">Loading…</div>
+      <details class="more" style="margin-top:8px"><summary>Change my password</summary><div class="grid" style="margin-top:6px"><label class="f">New password<input type="password" id="myPw" autocomplete="new-password" minlength="8"></label><label class="f">Type it again<input type="password" id="myPw2" autocomplete="new-password"></label></div><div class="row"><button class="btn" id="myPwGo">Save new password</button></div></details></div>
+    <div class="box ownonly" style="max-width:720px;margin-top:14px"><h3>Logins and access <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">owners only</span></h3>
+      <div class="muted" style="font-size:13px;margin-bottom:8px"><b>Owner</b> can do everything, including Reports and this page. <b>Staff</b> can do the daily work (jobs, invoices, money in and out, supplier bills, close day) but can't see Reports.</div>
+      <div id="accList" class="acclist"><span class="muted">Loading…</span></div>
+      <details class="more" id="accAddBox" style="margin-top:10px"><summary>+ Add a login</summary>
+        <div class="grid" style="margin-top:6px"><label class="f">Name<input type="text" id="acName" placeholder="e.g. Ravi"></label><label class="f">Email<input type="email" id="acEmail" autocomplete="off" autocapitalize="none"></label>
+        <label class="f">Password (8 or more characters)<input type="text" id="acPw" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <div class="f"><span>Access</span><div class="chips" id="acRole" style="margin-top:4px"><button type="button" class="chip" aria-pressed="true" data-role="manager">Staff</button><button type="button" class="chip" aria-pressed="false" data-role="owner">Owner</button></div></div></div>
+        <div class="muted" style="font-size:13px">Give them the email and password. They can change the password later on this page.</div>
+        <div class="row"><button class="btn primary" id="acGo">Add login</button></div></details></div>`,
   bind() {
     $("#saveShop").onclick = async () => {
       const d = { ...S.shop };
@@ -791,17 +802,52 @@ VIEWS["shop-settings"] = {
         await save("settings", "shop", { ...S.shop, ...lg }); toast("Logo saved");
       } catch (err) { toast("That picture couldn't be used. Try a PNG or JPG."); }
     };
+    this.meDone = false; this.filled = false;
+    $("#myPwGo").onclick = async () => { const a = $("#myPw").value, b2 = $("#myPw2").value; if (a.length < 8) return toast("The password needs at least 8 characters."); if (a !== b2) return toast("The two passwords don't match."); const bt = $("#myPwGo"); bt.disabled = true; try { await USER.changePassword(a); $("#myPw").value = $("#myPw2").value = ""; toast("Password changed. Use it next time you sign in."); } catch (e) { toast("Couldn't change it: " + e.message); } bt.disabled = false; };
+    $$("#acRole [data-role]").forEach(b => b.onclick = () => $$("#acRole [data-role]").forEach(x => x.setAttribute("aria-pressed", x === b)));
+    $("#acGo").onclick = async () => {
+      const email = $("#acEmail").value.trim(), pw = $("#acPw").value, name = $("#acName").value.trim(), role = $('#acRole [aria-pressed="true"]')?.dataset.role || "manager";
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Type their email address.");
+      const known = (this.acc || []).some(u => (u.email || "").toLowerCase() === email.toLowerCase());
+      if (!known && pw.length < 8) return toast("Give them a password with 8 or more characters.");
+      const bt = $("#acGo"); bt.disabled = true; bt.textContent = "Adding…";
+      try { await USER.admin("add", { email, password: pw, name, role }); toast(`${email} can now sign in as ${role === "owner" ? "an owner" : "staff"}.`); $("#acEmail").value = $("#acPw").value = $("#acName").value = ""; $("#accAddBox").open = false; await this.loadAcc(true); } catch (e) { toast(e.message); }
+      bt.disabled = false; bt.textContent = "Add login";
+    };
     $("#logoDel").onclick = async () => { try { await save("settings", "shop", { ...S.shop, logo: "", logoW: 0, logoH: 0 }); toast("Logo removed"); } catch (e) { } };
     this.fill();
   },
+  async loadAcc(force) {
+    if (!OWNER || !USER || !USER.admin) return; if (this.accBusy) return; if (this.acc && !force) return this.drawAcc();
+    this.accBusy = true; try { this.acc = (await USER.admin("list")).users || []; } catch (e) { const l = $("#accList"); if (l) l.innerHTML = `<span class="muted">Couldn't load the logins: ${esc(e.message)}</span>`; this.accBusy = false; return; }
+    this.accBusy = false; this.drawAcc();
+  },
+  drawAcc() {
+    const box = $("#accList"); if (!box || !this.acc) return;
+    const rank = u => u.me ? 0 : u.role === "owner" ? 1 : u.role ? 2 : 3;
+    const list = this.acc.slice().sort((a, b) => rank(a) - rank(b) || (a.email || "").localeCompare(b.email || ""));
+    box.innerHTML = list.map(u => `<div class="accrow" data-uid="${esc(u.id)}"><div class="top"><div class="who"><b>${esc(u.name || u.email)}${u.me ? `<span class="tag">You</span>` : ""}</b><span>${esc(u.email)}${u.lastSignIn ? " · last signed in " + esc(shortDate(u.lastSignIn.slice(0, 10))) : " · hasn't signed in yet"}</span></div>
+      ${u.me ? `<span class="muted" style="font-size:13px">Owner</span>` : `<div class="seg" role="group" aria-label="Access"><button data-setrole="manager" aria-pressed="${u.role === "manager"}">Staff</button><button data-setrole="owner" aria-pressed="${u.role === "owner"}">Owner</button></div>`}</div>
+      ${u.role ? "" : `<div class="muted" style="font-size:13px;color:var(--warn)">No access yet. Tap Staff or Owner to let them in.</div>`}
+      ${u.me ? "" : `<div class="acts"><button class="btn small" data-pw>New password</button><button class="btn small danger" data-rm>Remove</button></div><div class="pwrow" hidden><input type="text" placeholder="New password (8+ characters)" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn small primary" data-pwgo>Save</button></div>`}</div>`).join("");
+    $$(".accrow", box).forEach(r => {
+      const id = r.dataset.uid, u = this.acc.find(x => x.id === id);
+      $$("[data-setrole]", r).forEach(b => b.onclick = async () => { const role = b.dataset.setrole; if (u.role === role) return; try { await USER.admin(u.role ? "role" : "add", u.role ? { user_id: id, role } : { email: u.email, role, name: u.name }); toast(`${u.name || u.email} is now ${role === "owner" ? "an owner" : "staff"}.`); await this.loadAcc(true); } catch (e) { toast(e.message); } });
+      const pwb = $("[data-pw]", r); if (pwb) pwb.onclick = () => { const row = $(".pwrow", r); row.hidden = !row.hidden; if (!row.hidden) $("input", row).focus(); };
+      const pwgo = $("[data-pwgo]", r); if (pwgo) pwgo.onclick = async () => { const v = $(".pwrow input", r).value; if (v.length < 8) return toast("The password needs at least 8 characters."); try { await USER.admin("password", { user_id: id, password: v }); toast(`New password saved for ${u.name || u.email}. Give it to them.`); $(".pwrow", r).hidden = true; } catch (e) { toast(e.message); } };
+      const rm = $("[data-rm]", r); if (rm) rm.onclick = async () => { if (!rm.dataset.armed) { rm.dataset.armed = "1"; rm.textContent = "Tap again to remove"; setTimeout(() => { if (rm.isConnected) { delete rm.dataset.armed; rm.textContent = "Remove"; } }, 4000); return; } rm.disabled = true; try { await USER.admin("remove", { user_id: id }); toast(`${u.name || u.email} can't sign in any more.`); await this.loadAcc(true); } catch (e) { toast(e.message); rm.disabled = false; } };
+    });
+  },
   fill() {
+    { const mb = $("#meBox"); if (mb && USER && USER.email && !this.meDone) { this.meDone = true; Promise.all([USER.email(), USER.name ? USER.name() : ""]).then(([em, nm]) => { mb.innerHTML = `Signed in as <b>${esc(nm || em)}</b>${nm ? ` (${esc(em)})` : ""} · ${OWNER ? "Owner" : "Staff"}`; }).catch(() => {}); } }
+    if (OWNER) this.loadAcc();
     const di = $("#deskInstall");
-    if (di && DESK_STATE === "available") { di.innerHTML = `<button class="btn primary small" id="deskBtn">Install on this computer</button>`; $("#deskBtn").onclick = async () => { try { const r = await DESK.install.request(); toast(r === "installed" ? "Installing. Look for Alpha Garage Register in your apps." : "Not installed"); } catch (e) { toast("Couldn't install here"); } }; }
+    if (di && DESK_STATE === "available") { di.innerHTML = `<button class="btn primary small" id="deskBtn">Install on this computer</button>`; $("#deskBtn").onclick = async () => { try { const r = await DESK.install.request(); toast(r === "installed" ? "Installing. Look for Alpha Auto in your apps." : "Not installed"); } catch (e) { toast("Couldn't install here"); } }; }
     else if (di && DESK_STATE === "installed") di.textContent = "Installed on this computer.";
     for (const k of Object.keys(DEFAULT_SHOP)) { const el = $("#s_" + k); if (el) el.value = S.shop[k] ?? ""; }
     const lp = $("#logoPrev"); if (lp) { lp.innerHTML = S.shop.logo ? `<img src="${S.shop.logo}" alt="Shop logo" style="max-height:56px;max-width:180px;background:#fff;border-radius:6px;padding:4px">` : `<span class="muted">No logo yet</span>`; $("#logoDel").hidden = !S.shop.logo; }
     this.filled = true; },
-  update() { if (!$("#view").contains(document.activeElement) || !this.filled) this.fill(); }
+  update() { if (!$("#view").contains(document.activeElement) || !this.filled) this.fill(); else if (OWNER && !this.acc) this.loadAcc(); }
 };
 
 /* ---------- sheets ---------- */

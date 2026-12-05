@@ -239,6 +239,15 @@
   const user = {
     async id() { return session.user.id; },
     async isOwner() { return staff.role === "owner"; },
+    async email() { return session.user.email || ""; },
+    async name() { return staff.name || ""; },
+    async changePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw new Error(error.message); },
+    async admin(action, body) {
+      const { data, error } = await sb.functions.invoke("staff-admin", { body: { action, ...(body || {}) } });
+      if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.error) m = j.error; } catch (e) {} throw new Error(m); }
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    },
     async profiles(ids) {
       const { data } = await sb.from("staff").select("user_id,name").in("user_id", ids);
       const out = {}; (data || []).forEach(r => out[r.user_id] = { name: r.name || "" }); return out;
