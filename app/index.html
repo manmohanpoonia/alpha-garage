@@ -189,6 +189,7 @@ tfoot td{font-weight:700}
 .line .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:20px;line-height:1}
 @media (max-width:640px){
   .line{grid-template-columns:50px minmax(0,1fr) 86px 26px;gap:4px;padding:5px}
+  .linehead{grid-template-columns:50px minmax(0,1fr) 86px 26px;gap:4px;padding:0 5px 4px}
   .line .ltype{font-size:10.5px}
 }
 details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::after{content:"+";font-size:22px;color:var(--muted);line-height:1}details.fold[open]>summary::after{content:"–"}details.fold[open]>summary{margin-bottom:10px}
@@ -204,6 +205,7 @@ nav.tabs a.navhide{display:none}.seg.moneyseg{display:flex;margin-bottom:12px}.m
 .supacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .supchips button{font-size:15px;padding:10px 14px}
 .addbig{width:100%;padding:16px;font-size:17px;margin-bottom:12px}
+.linehead{display:grid;grid-template-columns:64px minmax(0,1fr) 130px 34px;gap:6px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:0 8px 4px}.linehead span:nth-child(3){text-align:right}
 .vanpick{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0 10px}
 .vanlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .vanrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
@@ -833,7 +835,7 @@ function lineMemLists() { const m = lineMemory(); return Object.entries(m).map((
 function linesEditor(lines, readOnly) {
   const TL = { part: "Part", labour: "Labour", other: "Other" };
   const PH = { part: "Part name", labour: "Labour description", other: "Other charge" };
-  return `<div class="lines" id="lines">${lines.map((l, i) => { const q = num(l.qty) || 1; return `<div class="line" data-i="${i}">
+  return `${lines.length && !readOnly ? `<div class="linehead"><span></span><span>What was it</span><span>Price</span><span></span></div>` : ""}<div class="lines" id="lines">${lines.map((l, i) => { const q = num(l.qty) || 1; return `<div class="line" data-i="${i}">
     <span class="ltype t-${esc(l.type || "other")}">${TL[l.type] || "Other"}</span>
     <input class="desc" type="text" data-k="desc" list="lineMem-${esc(l.type || "other")}" autocomplete="off" value="${esc(l.desc)}" placeholder="${PH[l.type] || PH.other}" ${readOnly ? "disabled" : ""} aria-label="Description">
     <span class="pq">${q !== 1 ? `<span class="muted q">${esc(q)} ×</span>` : ""}<input type="number" inputmode="decimal" step="0.01" data-k="price" value="${esc(l.price)}" placeholder="$ Price" ${readOnly ? "disabled" : ""} aria-label="Price" style="text-align:right"></span>
@@ -846,8 +848,9 @@ function bindLines(root, getLines, onChange) {
     $$("#lines .line", root).forEach(row => {
       const i = +row.dataset.i;
       $$("[data-k=price]", row).forEach(inp => inp.addEventListener("focus", () => inp.select()));
+      $$("[data-k=desc]", row).forEach(inp => inp.addEventListener("blur", () => { const l = getLines()[i]; if (l && isMoney(inp.value) && !num(l.price)) { l.price = num(inp.value.replace(/[$\s]/g, "")); l.desc = ""; const pi = $("[data-k=price]", row); if (pi) pi.value = l.price; inp.value = ""; toast("That looked like a price, so it went in the price box. Type what the part or labour was."); onChange(); } }));
       $$("[data-k]", row).forEach(inp => inp.addEventListener(inp.tagName === "SELECT" ? "change" : "input", () => {
-        const l = getLines()[i]; l[inp.dataset.k] = inp.type === "number" ? inp.value : inp.value;
+        const l = getLines()[i]; if (!l) return; l[inp.dataset.k] = inp.value;
         if (inp.dataset.k === "desc" && (l.price === "" || l.price == null || l.price === 0)) { const hit = (lineMemory()[l.type] || new Map()).get(inp.value.trim().toLowerCase()); if (hit) { l.price = hit.price; const pi = $("[data-k=price]", row); if (pi) pi.value = hit.price; } }
         onChange();
       }));
@@ -862,7 +865,8 @@ function totalsHTML(t, rate, extra = "") {
   return `<div class="totals"><span class="muted">Parts</span><span>${money(t.parts)}</span><span class="muted">Labour</span><span>${money(t.labour)}</span>${t.other ? `<span class="muted">Other</span><span>${money(t.other)}</span>` : ""}
   <span class="muted">Subtotal</span><span>${money(t.sub)}</span><span class="muted">HST ${HST}%</span><span>${money(t.hst)}</span><span class="gt">Total</span><span class="gt">${money(t.total)}</span>${extra}</div>`;
 }
-const cleanLines = ls => ls.filter(l => (l.desc || "").trim() || num(l.price)).map(l => ({ ...l, qty: num(l.qty), price: num(l.price), desc: (l.desc || "").trim() }));
+const isMoney = t => /^\$?\s*\d+(\.\d{1,2})?$/.test(String(t || "").trim());
+const cleanLines = ls => ls.map(l => isMoney(l.desc) && !num(l.price) ? { ...l, price: num(String(l.desc).replace(/[$\s]/g, "")), desc: { part: "Parts", labour: "Labour" }[l.type] || "Charge" } : l).filter(l => (l.desc || "").trim() || num(l.price)).map(l => ({ ...l, qty: num(l.qty), price: num(l.price), desc: (l.desc || "").trim() }));
 
 /* ---------- work order sheet ---------- */
 function openWO(id, preset) {
@@ -1010,7 +1014,8 @@ function openWO(id, preset) {
       };
       drawHist(); $$("[data-v]", root).forEach(i => i.addEventListener("change", drawHist));
       const mkInv = async (prevStatus) => {
-        collect(); if (!d.lines.length) { toast("Add parts or labour first"); if (prevStatus !== undefined) { d.status = prevStatus; d.dateOut = ""; } return; }
+        if (!(totals(cleanLines(d.lines), HST).total > 0)) { toast("Add parts or labour with prices first"); if (prevStatus !== undefined) { d.status = prevStatus; d.dateOut = ""; } return; }
+        collect();
         const invId = newId("invoices"); d.invoiceId = invId;
         if (!(await doSave(true))) { d.invoiceId = ""; if (prevStatus !== undefined) { d.status = prevStatus; d.dateOut = ""; } return; }
         const f = d.kind === "fleet" ? byId("fleets", d.fleetId) : null;
@@ -1150,7 +1155,10 @@ function openInvoice(id, fresh) {
         if (d.kind === "fleet" && d.fleetId !== "__new" && !d.vehicleId && !d._vanNew) { toast("Pick the van, or tap + Add new van"); return false; }
         d.vehicle.plate = String(d.vehicle.plate || "").trim().toUpperCase(); d.vehicle.vin = String(d.vehicle.vin || "").trim().toUpperCase();
         { const pvm = needPV(d.vehicle); if (pvm) { toast(pvm); return false; } }
-        d.lines = cleanLines(d.lines);
+        { const cl = cleanLines(d.lines);
+          if (!(totals(cl, HST).total > 0)) { toast("Add the parts and labour with their prices first"); return false; }
+          if (cl.some(l => !num(l.price))) { toast("A line has no price. Type its price, or remove the line."); return false; }
+          d.lines = cl; }
         if (d.kind === "fleet" && d.fleetId === "__new") {
           const fid = newId("fleets"); const nf = newFleetRec({ ...(d._nf || {}), ...d.billTo, name: d.billTo.name, terms: (d._nf || {}).terms || d.terms });
           try { await save("fleets", fid, nf); if (!byId("fleets", fid)) S.fleets.push({ ...nf, id: fid }); d.fleetId = fid; delete d._newFleet; delete d._nf; } catch (e) { return false; }
