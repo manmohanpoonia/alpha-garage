@@ -907,16 +907,16 @@ function openWO(id, preset) {
           <label class="f">Fleet<select id="wFleet"><option value="">Choose…</option>${S.fleets.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "")).map(f => `<option value="${esc(f.id)}" ${f.id === d.fleetId ? "selected" : ""}>${esc(f.name)}</option>`).join("")}<option value="__new" ${d.fleetId === "__new" ? "selected" : ""}>+ New fleet…</option></select></label>
           <label class="f">Fleet PO / reference<input type="text" id="wPO" value="${esc(d.po || "")}"></label>
           </div>${d.fleetId === "__new" ? nfForm(d._nf ||= {}, "wNewFleet") : ""}
-          ${!d.fleetId ? "" : pickedVan ? `<div class="vanpick"><div><b>${esc(vehLabel(pickedVan))}</b>${pickedVan.vin ? `<div class="muted" style="font-size:13px">VIN ${esc(pickedVan.vin)}</div>` : ""}</div><button class="btn small" id="wVanChange">Change van</button></div>` :
+          ${!d.fleetId ? "" : pickedVan ? `<div class="vanpick"><div><b>${esc(vehLabel(pickedVan))}</b>${pickedVan.plate && pickedVan.vin ? `<div class="muted" style="font-size:13px">VIN ${esc(pickedVan.vin)}</div>` : `<div style="font-size:13px;color:var(--bad,#b91c1c)">${!pickedVan.plate ? "Plate" : "VIN"} missing for this van. Enter it below.</div>`}</div><button class="btn small" id="wVanChange">Change van</button></div>` :
             d._vanNew ? `<div class="vanpick"><div><b>New van</b><div class="muted" style="font-size:13px">Fill in unit #, plate or VIN below. It's saved under this fleet.</div></div><button class="btn small" id="wVanChange">Pick existing van</button></div>
               <div class="grid"><label class="f">Unit #<input type="text" data-v="unit" value="${esc(d.vehicle.unit || "")}"></label></div><div class="muted" style="font-size:13px">Enter the plate and VIN below.</div>` :
-            `<label class="f">Van<input type="search" id="wVanQ" value="${esc(d._vq || "")}" placeholder="Search unit #, plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="wVanList"></div>`}
+            `<label class="f">Van <span class="muted" style="font-size:13px">pick one, or just type the plate and VIN below for a new van</span><input type="search" id="wVanQ" value="${esc(d._vq || "")}" placeholder="Search unit #, plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="wVanList"></div>`}
           ${S.fleets.length ? "" : `<div class="muted">No fleets yet. Pick "+ New fleet…" to add one.</div>`}` :
           `<div class="grid"><label class="f">Customer name<input type="text" id="wCName" value="${esc(d.customer.name || "")}"></label>
            <label class="f">Phone<input type="tel" id="wCPhone" value="${esc(d.customer.phone || "")}"></label></div>`;
         if (d.kind === "fleet") {
           const fillV = () => $$("[data-v]", root).forEach(i => i.value = d.vehicle[i.dataset.v] || "");
-          $("#wFleet", root).onchange = e => { d.fleetId = e.target.value; d.vehicleId = ""; d._vanNew = false; d._vq = ""; drawCust(); if (d.fleetId === "__new") $("#wNewFleet", root)?.focus(); else $("#wVanQ", root)?.focus(); };
+          $("#wFleet", root).onchange = e => { d.fleetId = e.target.value; d.vehicleId = ""; d._vanNew = d.fleetId === "__new"; d._vq = ""; drawCust(); if (d.fleetId === "__new") $("#wNewFleet", root)?.focus(); else $("#wVanQ", root)?.focus(); };
           $("#wPO", root).oninput = e => d.po = e.target.value;
           if ($("#wNewFleet", root)) $("#wNewFleet", root).oninput = e => { d._nf.name = e.target.value; d._newFleet = e.target.value; };
           $$("[data-nf]", root).forEach(i => i.oninput = () => d._nf[i.dataset.nf] = i.value);
@@ -937,7 +937,7 @@ function openWO(id, preset) {
           $("#wCPhone", root).oninput = e => d.customer.phone = e.target.value;
         }
         $$("#custBox [data-v]", root).forEach(i => i.oninput = () => d.vehicle[i.dataset.v] = i.value);
-        { const g = $("#vehGrid", root); if (g) g.hidden = d.kind === "fleet" && !d._vanNew && !d.vehicleId; }
+        { const g = $("#vehGrid", root); if (g) g.hidden = d.kind === "fleet" && !d.fleetId; }
       };
       drawCust();
       $$("[data-kind]", root).forEach(b => b.onclick = () => { if (locked) return; d.kind = b.dataset.kind; $("#custH", root).textContent = d.kind === "fleet" ? "Fleet" : "Customer"; $$("[data-kind]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); drawCust(); });
@@ -979,7 +979,6 @@ function openWO(id, preset) {
       const valid = () => {
         if (d.kind === "fleet" && !d.fleetId) { toast("Choose the fleet"); return false; }
         if (d.kind === "fleet" && d.fleetId === "__new" && !(d._newFleet || "").trim()) { toast("Type the new fleet's company name"); return false; }
-        if (d.kind === "fleet" && d.fleetId !== "__new" && !d.vehicleId && !d._vanNew) { toast("Pick the van, or tap + Add new van"); return false; }
         if (d.kind !== "fleet" && !(d.customer.name || "").trim()) { toast("Add the customer's name"); return false; }
         $$("#vehGrid [data-v]", sheet.root || document).forEach(i => d.vehicle[i.dataset.v] = i.value.trim().toUpperCase());
         const pv = needPV(d.vehicle); if (pv) { toast(pv); const g = $("#vehGrid"); if (g) { g.hidden = false; const f = $(`#vehGrid [data-v=${!String(d.vehicle.plate || "").trim() ? "plate" : "vin"}]`); f && f.focus(); } return false; }
@@ -993,6 +992,7 @@ function openWO(id, preset) {
           try { await save("fleets", fid, nf); if (!byId("fleets", fid)) S.fleets.push({ ...nf, id: fid }); d.fleetId = fid; delete d._newFleet; delete d._nf; } catch (e) { return false; }
         }
         if (d.kind === "fleet" && d.vehicleId) await syncVan(d.vehicleId, d.vehicle);
+        if (d.kind === "fleet" && !d.vehicleId) { const same = S.vehicles.find(v => v.fleetId === d.fleetId && ((d.vehicle.vin && (v.vin || "").toUpperCase() === d.vehicle.vin) || (d.vehicle.plate && (v.plate || "").toUpperCase() === d.vehicle.plate))); if (same) { d.vehicleId = same.id; await syncVan(same.id, d.vehicle); } }
         if (d.kind === "fleet" && !d.vehicleId && (d.vehicle.unit || d.vehicle.plate)) {
           const vid = newId("vehicles"); const v = { fleetId: d.fleetId, unit: d.vehicle.unit || "", year: d.vehicle.year || "", make: d.vehicle.make || "", model: d.vehicle.model || "", plate: d.vehicle.plate || "", vin: d.vehicle.vin || "" };
           try { await save("vehicles", vid, v); if (!byId("vehicles", vid)) S.vehicles.push({ ...v, id: vid }); d.vehicleId = vid; } catch (e) { return false; }
