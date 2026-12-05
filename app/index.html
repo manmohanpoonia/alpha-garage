@@ -580,7 +580,9 @@ function flows(key) {
 }
 function woReceived(woId) { return r2(S.entries.filter(e => e.dir === "in" && !e.void && e.workOrderId === woId).reduce((a, e) => a + num(e.amount), 0)); }
 function prevClosing(date) { return S.closings.filter(c => c.id < date).sort((a, b) => b.id.localeCompare(a.id))[0]; }
-function expectedCash(date) { const f = flows(date), pc = prevClosing(date); const ex = S.closings.find(c => c.id === date); const opening = ex ? num(ex.opening) : pc ? num(pc.counted) : 0; return { opening, cashIn: f.cashIn, cashOut: f.cashOut, expected: r2(opening + f.cashIn - f.cashOut), f }; }
+// Cash left in the drawer carries to the next day. Days nobody closed are rolled in too.
+function carriedCash(date) { const pc = prevClosing(date); const base = pc ? num(pc.left ?? pc.counted) : 0; const gap = flows(d => !!d && d < date && (!pc || d > pc.id)); return r2(base + gap.cashIn - gap.cashOut); }
+function expectedCash(date) { const f = flows(date); const ex = S.closings.find(c => c.id === date); const opening = ex ? num(ex.opening) : carriedCash(date); return { opening, cashIn: f.cashIn, cashOut: f.cashOut, expected: r2(opening + f.cashIn - f.cashOut), f }; }
 
 const IC = {
   wo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
@@ -728,7 +730,7 @@ VIEWS.reports = {
         return tbl("Owner's cash", [["Taken from the drawer", took], ...paidFrom.map(([k, v]) => ["Paid from it: " + k, v]), ["Owner kept", r2(took - spent)]]); })() +
       tbl("Wages and advances (from drawer or owner's cash)", byKey([...f.outs, ...f.fromOwner].filter(x => /wage|salar|advance/i.test(x.sub)), "what")) +
       tbl("Owed right now", [["Customers owe us", custOwe], ["Fleets owe us", fleetOwe], ["We owe suppliers", supOwe]]) +
-      `<div class="box"><h3>Cash closings</h3>${cls.length ? `<div class="tablewrap"><table><thead><tr><th>Day</th><th class="n">Expected</th><th class="n">Counted</th><th class="n">Diff</th></tr></thead><tbody>${cls.map(c => `<tr><td>${esc(shortDate(c.id))}${(c.history || []).length ? " *" : ""}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n ${Math.abs(num(c.diff)) < 0.005 ? "diff0" : "diffx"}">${money(c.diff)}</td></tr>`).join("")}</tbody></table></div><div class="muted" style="font-size:12.5px">* changed after it was first submitted</div>` : `<div class="muted">No closings in this period.</div>`}</div>` +
+      `<div class="box"><h3>Cash closings</h3>${cls.length ? `<div class="tablewrap"><table><thead><tr><th>Day</th><th class="n">Expected</th><th class="n">Counted</th><th class="n">Diff</th><th class="n">Owner took</th><th class="n">Carried over</th></tr></thead><tbody>${cls.map(c => `<tr><td>${esc(shortDate(c.id))}${(c.history || []).length ? " *" : ""}</td><td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td><td class="n ${Math.abs(num(c.diff)) < 0.005 ? "diff0" : "diffx"}">${money(c.diff)}</td><td class="n">${num(c.ownerTook) ? money(c.ownerTook) : ""}</td><td class="n">${money(c.left ?? c.counted)}</td></tr>`).join("")}</tbody></table></div><div class="muted" style="font-size:12.5px">* changed after it was first submitted</div>` : `<div class="muted">No closings in this period.</div>`}</div>` +
       `<div class="box"><h3>Voided records</h3>${voidListHTML(allVoids(inR))}</div>` + (0 ? `${voids.length ? `<div class="list">${voids.map(({ c, x }) => `<div class="card" style="cursor:default"><div class="main"><div class="t">${c === "invoices" ? "INV-" + esc(x.number) + " · " + esc(x.billTo?.name || "") : c === "supplierInvoices" ? esc(x.supplierName) + " #" + esc(x.invoiceNo || "") : esc([x.party, x.desc].filter(Boolean).join(" · ") || x.category || "Entry")}</div><div class="s">Voided ${esc(shortDate((x.voidedAt || "").slice(0, 10)))}${nameOf(x.voidedBy) ? " by " + esc(nameOf(x.voidedBy)) : ""} · ${esc(x.voidReason || "")}</div></div><div class="r"><b>${money(c === "invoices" ? totals(x.lines, x.hstRate).total : x.total ?? x.amount)}</b></div></div>`).join("")}</div>` : `<div class="muted">Nothing voided in this period.</div>`}</div>` : "");
   },
   exportCSV(kind) {
@@ -742,7 +744,7 @@ VIEWS.reports = {
       ...S.supplierInvoices.filter(x => inR(x.date)).sort((a, b) => (a.date || "").localeCompare(b.date || "")).map(x => [x.date, x.supplierName, x.invoiceNo, x.credit ? "Yes" : "", x.subtotal, x.hst, x.total, x.paid ? "Yes" : "No", x.paidDate, x.method, x.ref, x.workOrderId ? "WO-" + (byId("workorders", x.workOrderId)?.number || "") : ""])]);
     if (kind === "wo") return saveCSV(`work_orders_${tag}.csv`, [["Work order", "Date in", "Date out", "Type", "Customer / fleet", "Vehicle", "VIN", "Work requested", "Status", "Total", "Invoice"],
       ...S.workorders.filter(w => inR(w.dateIn) || inR(w.dateOut)).sort((a, b) => a.number - b.number).map(w => ["WO-" + w.number, w.dateIn, w.dateOut, w.kind === "fleet" ? "Fleet" : "Customer", woWho(w), vehLabel(w.vehicle), w.vehicle?.vin, w.complaint, STATUS_LABEL[w.status] || w.status, totals(w.lines, S.shop.hstRate).total, w.invoiceId ? "INV-" + (byId("invoices", w.invoiceId)?.number || "") : ""])]);
-    if (kind === "cl") return saveCSV(`cash_closings_${tag}.csv`, [["Day", "Opening", "Cash in", "Cash out", "Expected", "Counted", "Difference", "Notes", "Closed by"], ...S.closings.filter(c => inR(c.id)).sort((a, b) => a.id.localeCompare(b.id)).map(c => [c.id, c.opening, c.cashIn, c.cashOut, c.expected, c.counted, c.diff, c.notes, who(c.closedBy)])]);
+    if (kind === "cl") return saveCSV(`cash_closings_${tag}.csv`, [["Day", "Opening", "Cash in", "Cash out", "Expected", "Counted", "Difference", "Owner took", "Carried to next day", "Notes", "Closed by"], ...S.closings.filter(c => inR(c.id)).sort((a, b) => a.id.localeCompare(b.id)).map(c => [c.id, c.opening, c.cashIn, c.cashOut, c.expected, c.counted, c.diff, num(c.ownerTook), c.left ?? c.counted, c.notes, who(c.closedBy)])]);
     if (kind === "void") return saveCSV(`voided_${tag}.csv`, [["Voided on", "Type", "Record", "Amount", "Reason", "Voided by"], ...allVoids(inR).map(v => [(v.at || "").slice(0, 10), v.kind, v.title, v.amount, v.why || "", who(v.by)])]);
   }
 };
@@ -1773,7 +1775,9 @@ function openClosing(date) {
       <div class="grid"><label class="f">Opening cash (start of day)<input type="number" inputmode="decimal" step="0.01" id="clOpen" value="${ec.opening.toFixed(2)}"></label><div></div></div>
       <div class="totals" style="justify-content:start;grid-template-columns:auto auto" id="clCalc"></div>
       <label class="f">Cash counted now<input type="number" inputmode="decimal" step="0.01" id="clCount" class="bigamt" value="${ex ? num(ex.counted).toFixed(2) : ""}" placeholder="Count the drawer"></label>
-      <div id="clDiff" style="font-family:var(--f-display);font-size:22px;font-weight:700"></div></div>
+      <div id="clDiff" style="font-family:var(--f-display);font-size:22px;font-weight:700"></div>
+      <label class="f" style="margin-top:10px">Owner took from the drawer now (leave 0 if not)<input type="number" inputmode="decimal" step="0.01" id="clOwner" value="${ex && num(ex.ownerTook) ? num(ex.ownerTook).toFixed(2) : ""}" placeholder="0.00"></label>
+      <div class="totals" style="justify-content:start;grid-template-columns:auto auto" id="clLeft"></div></div>
       <div class="box"><h3>All payment methods today</h3>${methods.length ? `<div class="tablewrap"><table><thead><tr><th>Method</th><th class="n">In</th><th class="n">Out</th></tr></thead><tbody>${methods.map(m => `<tr><td>${esc(m)}</td><td class="n">${money(f.ins.filter(x => (x.method || "Other") === m).reduce((a, x) => a + x.amount, 0))}</td><td class="n">${money(f.outs.filter(x => (x.method || "Other") === m).reduce((a, x) => a + x.amount, 0))}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td class="n">${money(f.tin)}</td><td class="n">${money(f.tout)}</td></tr></tfoot></table></div>` : `<div class="muted">No money in or out recorded for this day.</div>`}
         <div class="muted" style="font-size:13px">${S.workorders.filter(w => w.dateIn === date).length} new work orders · ${S.workorders.filter(w => w.dateOut === date).length} completed · ${S.supplierInvoices.filter(x => x.date === date).length} supplier invoices</div></div>
       <div class="box"><h3>Notes</h3><textarea id="clNotes" placeholder="Anything the owner should know">${esc(ex?.notes || "")}</textarea>
@@ -1783,20 +1787,23 @@ function openClosing(date) {
       const calc = () => {
         const op = num($("#clOpen", root).value), exp = r2(op + ec.cashIn - ec.cashOut), cnt = $("#clCount", root).value;
         $("#clCalc", root).innerHTML = `<span class="muted">Opening cash</span><span>${money(op)}</span><span class="muted">+ Cash received</span><span class="pos">${money(ec.cashIn)}</span><span class="muted">− Cash paid out</span><span class="neg">${money(ec.cashOut)}</span><span class="gt">Should be in drawer</span><span class="gt">${money(exp)}</span>`;
+        const own = r2(num($("#clOwner", root).value)), left = r2(num(cnt === "" ? exp : cnt) - own);
+        $("#clLeft", root).innerHTML = `<span class="gt">Opening cash for tomorrow</span><span class="gt">${money(left)}</span>`;
         if (cnt === "") { $("#clDiff", root).textContent = ""; return { op, exp }; }
         const diff = r2(num(cnt) - exp);
         $("#clDiff", root).className = Math.abs(diff) < 0.005 ? "diff0" : "diffx";
         $("#clDiff", root).textContent = Math.abs(diff) < 0.005 ? "Cash balanced" : diff > 0 ? `Over by ${money(diff)}` : `Short by ${money(-diff)}`;
         return { op, exp, diff };
       };
-      $("#clOpen", root).oninput = calc; $("#clCount", root).oninput = calc; calc();
+      $("#clOpen", root).oninput = calc; $("#clCount", root).oninput = calc; $("#clOwner", root).oninput = calc; calc();
       $("#clClose", root).onclick = closeSheet;
       $("#clGo", root).onclick = async () => {
         if ($("#clCount", root).value === "") { toast("Enter the cash you counted"); return; }
+        const ownerTook = r2(num($("#clOwner", root).value)); if (ownerTook > num($("#clCount", root).value) + 0.004) { toast("The owner can't take more than what's in the drawer"); return; }
         const { op, exp, diff } = calc();
-        const rec = { date, opening: op, cashIn: ec.cashIn, cashOut: ec.cashOut, expected: exp, counted: r2(num($("#clCount", root).value)), diff, totalIn: f.tin, totalOut: f.tout, notes: $("#clNotes", root).value.trim(), closedAt: new Date().toISOString(), closedBy: ME };
+        const rec = { date, opening: op, cashIn: ec.cashIn, cashOut: ec.cashOut, expected: exp, counted: r2(num($("#clCount", root).value)), ownerTook, left: r2(num($("#clCount", root).value) - ownerTook), diff, totalIn: f.tin, totalOut: f.tout, notes: $("#clNotes", root).value.trim(), closedAt: new Date().toISOString(), closedBy: ME };
         if (ex) { const { id: _i, history, ...prev } = ex; rec.history = [...(history || []), prev]; rec.createdAt = ex.createdAt; rec.createdBy = ex.createdBy; }
-        try { await save("closings", date, rec); toast(Math.abs(diff) < 0.005 ? "Day closed. Cash balanced." : `Day closed. Cash ${diff > 0 ? "over" : "short"} by ${money(Math.abs(diff))}.`); closeSheet(); } catch (e) { }
+        try { await save("closings", date, rec); toast((Math.abs(diff) < 0.005 ? "Day closed. Cash balanced." : `Day closed. Cash ${diff > 0 ? "over" : "short"} by ${money(Math.abs(diff))}.`) + ` ${money(rec.left)} carries to tomorrow.`); closeSheet(); } catch (e) { }
       };
     }
   });
