@@ -198,7 +198,7 @@ details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 .paylist{display:flex;flex-direction:column}.payrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.payrow small{display:block;color:var(--muted);font-size:12.5px}
 .payer{display:flex;width:100%;align-items:center;gap:10px;text-align:left;padding:11px 12px;margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}.payer .main{flex:1;min-width:0}.payer small{display:block;color:var(--muted);font-size:12.5px}.payer.on{border-color:var(--good);background:var(--good-soft)}.payinv{padding:4px 4px 4px 14px}
 nav.tabs a.navhide{display:none}.seg.moneyseg{display:flex;margin-bottom:12px}.moneyseg a{flex:1;text-align:center;text-decoration:none;color:var(--muted);font-weight:600;padding:9px 10px}.moneyseg a{background:var(--surface)}.moneyseg a[aria-current="page"]{background:var(--ink);color:var(--bg)}
-@media (max-width:760px){#wCancel{display:none}}
+@media (max-width:760px){#wCancel,#iClose{display:none}}
 .nfbox{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:8px}
 .loosebox{margin-top:12px;padding:10px;border-radius:10px;background:var(--warn-soft)}
 .supacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
@@ -1067,7 +1067,7 @@ function openInvoice(id, fresh) {
     <div class="box"><h3>Vehicle</h3><div class="grid g3">${vv("unit", "Unit #")}${vv("year", "Year")}${vv("make", "Make")}${vv("model", "Model")}${vv("plate", "Plate *")}${vv("vin", "VIN *")}${vv("odometer", "Odometer (km)")}</div></div>
     <div class="box"><h3>Note on invoice</h3><textarea id="iNotes">${esc(d.notes || "")}</textarea></div>`;
   const foot = `<div class="left">${existing ? `<button class="btn danger" id="iDel">Void invoice</button>` : ""}</div>
-    <button class="btn" id="iPdf">Download PDF</button><button class="btn" id="iClose">Close</button><button class="btn primary" id="iSave">Save</button>`;
+    <button class="btn" id="iPdf">PDF</button><button class="btn good" id="iSend">Send</button><button class="btn" id="iClose">Close</button><button class="btn primary" id="iSave">Save</button>`;
   openSheet({
     title: `INV-${esc(d.number)}`, body, foot,
     bind(root) {
@@ -1190,6 +1190,7 @@ function openInvoice(id, fresh) {
       $("#iSave", root).onclick = async () => { if (await doSave()) closeSheet(); };
       $("#iClose", root).onclick = closeSheet;
       $("#iPdf", root).onclick = async () => { d.lines = cleanLines(d.lines); await savePDF(invoicePDF(d), `INV-${d.number} ${d.billTo.name || ""}.pdf`); };
+      $("#iSend", root).onclick = async () => { d.lines = cleanLines(d.lines); if (!(await doSave(true))) return; await sendInvoice(d); };
       if ($("#iDel", root)) armVoid($("#iDel", root), async why => {
         const cur = byId("invoices", d.id); if (!cur) { closeSheet(); return; }
         for (const p of (cur.payments || [])) if (!p.entryId && !p.void) await save("entries", newId("entries"), { dir: "in", date: p.date, method: p.method, amount: num(p.amount), ref: p.ref || "", party: cur.billTo?.name || "", category: "Payment from voided INV-" + cur.number, desc: vehLabel(cur.vehicle), workOrderId: cur.workOrderId || "", createdAt: p.at || new Date().toISOString(), createdBy: p.by || ME }).catch(() => {});
@@ -1204,6 +1205,24 @@ function openInvoice(id, fresh) {
 }
 
 /* ---------- PDF ---------- */
+// Send: on a phone this opens the share sheet (email, WhatsApp, text) with the PDF attached.
+// Where that isn't possible, the PDF is saved and an email to the customer opens ready to attach it.
+async function sendInvoice(inv) {
+  const blob = invoicePDF(inv); if (!blob) return;
+  const s = invState(inv), sh = S.shop, to = (inv.billTo?.email || "").trim();
+  const name = `INV-${inv.number} ${(inv.billTo?.name || "").replace(/[\\/:*?"<>|]+/g, "")}`.trim() + ".pdf";
+  const subject = `Invoice ${inv.number} from ${sh.name || "us"}`;
+  const body = `Hello${inv.billTo?.contact ? " " + inv.billTo.contact : ""},\n\nPlease find invoice ${inv.number} attached${vehLabel(inv.vehicle) ? " for " + vehLabel(inv.vehicle) : ""}.\n${s.bal > 0.004 ? `Amount due: ${money(s.bal)}${inv.terms ? " (" + inv.terms + ")" : ""}.` : "This invoice is paid in full. Thank you."}\n\nThank you for your business.\n${sh.name || ""}\n${sh.phone || ""}`;
+  try {
+    const file = new File([blob], name, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: subject, text: body }); markSent(inv, "shared"); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  await savePDF(blob, name);
+  location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + "\n\n(PDF attached)")}`;
+  toast(to ? `PDF saved. Attach it to the email to ${to}.` : "PDF saved. Attach it to the email. Tip: add the customer's email under Bill to.");
+  markSent(inv, "email");
+}
+async function markSent(inv, how) { const cur = byId("invoices", inv.id); if (!cur) return; const c = clone(cur); delete c.id; c.sent = [...(c.sent || []), { at: new Date().toISOString(), by: ME, how }]; await save("invoices", inv.id, c).catch(() => {}); }
 async function savePDF(blob, filename) {
   if (!blob) return;
   if (!downloads) { toast("Downloads aren't available here."); return; }
