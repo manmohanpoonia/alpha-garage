@@ -1731,7 +1731,7 @@ function openReceive() {
 }
 
 function openPay(preCat) {
-  let cat = "", sup = ""; const sel = new Set();
+  let cat = "", sup = ""; const sel = new Set(); const atts = [];
   const supNames = () => [...new Set([...Object.entries(S.supplierInvoices.reduce((m, x) => (m[x.supplierName] = (m[x.supplierName] || 0) + 1 + (x.paid ? 0 : 100), m), {})).filter(x => x[0]).sort((a, b) => b[1] - a[1]).map(x => x[0]), ...S.suppliers.map(x => x.name).sort((a, b) => a.localeCompare(b))])].filter(Boolean);
   const CATS = ["Supplier bill", "Wages", "Rent", "Shop supplies", "Fuel", "Owner took cash", "Bank deposit", "Other"];
   const WHO = { Wages: "Employee name", Rent: "Landlord", "Shop supplies": "Store", Fuel: "Gas station", Other: "Paid to" };
@@ -1741,7 +1741,9 @@ function openPay(preCat) {
       <div class="box" id="pyInv" hidden><h3>Which supplier?</h3><div class="methods supchips" id="pySups"></div>
         <input type="text" id="pySupNew" placeholder="New supplier name" hidden style="margin-top:6px">
         <div id="pyBills" style="margin-top:10px"></div>
-        <div class="row" style="margin-top:6px"><button class="btn small" id="pyNewSI">Add a bill with a picture instead</button></div></div>
+        <div style="margin-top:10px"><b>Picture of the invoice</b> <span class="muted" style="font-size:13px">optional</span><div class="att" id="pyAtt"></div>
+          <div class="row" id="pyFileRow"><label class="btn primary" for="pyCam" id="pyCamLbl">Take picture</label><input type="file" id="pyCam" accept="image/*" capture="environment" hidden>
+          <label class="btn" for="pyFile">Upload</label><input type="file" id="pyFile" accept="image/*,application/pdf" multiple hidden></div></div></div>
       <div id="pyRest" hidden>
         <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="pyAmt" class="bigamt" placeholder="0.00">
           <label class="check" id="pyHasInvRow" hidden><input type="checkbox" id="pyHasInv" checked> Supplier gave an invoice (HST included)</label>
@@ -1762,7 +1764,10 @@ function openPay(preCat) {
         if (sup) $("#pyDesc", root).placeholder = "What was it for? (optional)";
       };
       $$("[data-qc]", root).forEach(b => b.onclick = () => pick(b.dataset.qc));
-      $("#pyNewSI", root).onclick = () => openSI(null);
+      const drawAtt = () => { $("#pyAtt", root).innerHTML = atts.map((a, k) => `<a href="/_blob/${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${(a.type || "").startsWith("image/") ? `<img src="/_blob/${encodeURIComponent(a.id)}" alt="">` : "📄"}<span>${esc(a.name || "file")}</span></a><button class="btn small" data-rma="${k}">Remove</button>`).join(""); $$("[data-rma]", root).forEach(b => b.onclick = () => { atts.splice(+b.dataset.rma, 1); drawAtt(); }); };
+      if (!assets) $("#pyFileRow", root).innerHTML = `<span class="muted" style="font-size:13px">Pictures can't be added right now. Check the internet connection.</span>`;
+      else { const up = async e => { const files = [...e.target.files]; e.target.value = ""; for (const file of files) { const lbl = $("#pyCamLbl", root); lbl.textContent = "Saving picture…"; try { const blob = await shrinkImage(file); const r = await assets.upload(blob); atts.push({ id: r.id, name: file.name || "invoice.jpg", type: r.contentType || blob.type }); drawAtt(); } catch (er) { toast("Couldn't save the picture"); } lbl.textContent = atts.length ? "Take another" : "Take picture"; } };
+        $("#pyCam", root).onchange = up; $("#pyFile", root).onchange = up; }
       sheet.pickSup = n => { sup = n; sel.clear(); $("#pySupNew", root).hidden = n !== "__new"; if (n === "__new") { sup = ""; $("#pySupNew", root).value = ""; $("#pySupNew", root).focus(); } const un = S.supplierInvoices.filter(x => !x.paid && x.supplierName === n); un.forEach(x => sel.add(x.id)); const t = r2(un.reduce((a, x) => a + siOwed(x), 0)); $("#pyAmt", root).value = t ? t.toFixed(2) : ""; sheet.refresh(); if (!t) setTimeout(() => $("#pyAmt", root).focus(), 30); };
       $("#pySupNew", root).oninput = e => { sup = e.target.value.trim(); $("#pyHasInvRow", root).hidden = !sup; };
       sheet.isOwn = () => false;
@@ -1783,7 +1788,7 @@ function openPay(preCat) {
               const has = $("#pyHasInv", root).checked, sub = has ? r2(amt / (1 + HST / 100)) : amt, desc = $("#pyDesc", root).value.trim();
               if (!S.suppliers.some(x => x.name.toLowerCase() === sup.toLowerCase())) await save("suppliers", newId("suppliers"), { name: sup }).catch(() => {});
               const at = new Date().toISOString();
-              await save("supplierInvoices", newId("supplierInvoices"), { supplierName: sup, invoiceNo: "", date, subtotal: sub, hst: r2(amt - sub), total: amt, items: [], workOrderId: "", attachments: [], paid: true, paidDate: date, paidAt: at, paidBy: ME, method, ref, notes: desc, noInv: !has });
+              await save("supplierInvoices", newId("supplierInvoices"), { supplierName: sup, invoiceNo: "", date, subtotal: sub, hst: r2(amt - sub), total: amt, items: [], workOrderId: "", attachments: atts.slice(), paid: true, paidDate: date, paidAt: at, paidBy: ME, method, ref, notes: desc, noInv: !has && !atts.length });
               toast(`${money(amt)} paid to ${sup} (${method})`); closeSheet(); return;
             }
             const tot = r2(xs.reduce((a, x) => a + siOwed(x), 0)); if (amt > tot + 0.004) { toast(`That's more than the ${money(tot)} owing on the bills you picked`); $("#pyGo", root).disabled = false; return; }
@@ -1793,6 +1798,7 @@ function openPay(preCat) {
             for (const x of bills) { if (left <= 0.004) break; const owe = siOwed(x), pay = r2(Math.min(left, owe)); left = r2(left - pay); const c = clone(x); delete c.id; const full = pay >= owe - 0.004;
               if ((c.parts || []).length || !full) c.parts = [...(c.parts || []), { date, method, ref, amount: pay, at, by: ME, ...(full ? { final: true } : {}) }];
               if (full) Object.assign(c, { paid: true, paidDate: date, method, ref, paidAt: at, paidBy: ME });
+              if (atts.length && x === bills[0]) c.attachments = [...(c.attachments || []), ...atts];
               await save("supplierInvoices", x.id, c); }
           } else {
             const desc = $("#pyDesc", root).value.trim();
