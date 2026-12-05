@@ -193,6 +193,9 @@ tfoot td{font-weight:700}
 }
 details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between}details.fold>summary::-webkit-details-marker{display:none}details.fold>summary::after{content:"+";font-size:22px;color:var(--muted);line-height:1}details.fold[open]>summary::after{content:"–"}details.fold[open]>summary{margin-bottom:10px}
 .quickpay{display:inline-block;margin-top:4px;padding:5px 10px;border-radius:999px;background:var(--good,#1d7a46);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer}
+.paynow{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+.owe .owerow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.owe .owerow:first-of-type{border-top:0}.owe .owerow .main{flex:1;min-width:0}
+.paylist{display:flex;flex-direction:column}.payrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.payrow small{display:block;color:var(--muted);font-size:12.5px}
 .vanpick{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0 10px}
 .vanlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .vanrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
@@ -422,6 +425,7 @@ VIEWS.invoices = {
       <input class="grow" type="search" id="invQ" placeholder="Search invoice #, name, plate" value="${esc(UI.invQ)}">
       <button class="btn primary" id="newInv">+ New invoice</button>
     </div>
+    <div id="oweBox"></div>
     <div class="list" id="invList"></div>`,
   bind() {
     $$("[data-if]").forEach(b => b.onclick = () => { UI.invFilter = b.dataset.if; $$("[data-if]").forEach(x => x.setAttribute("aria-pressed", x === b)); VIEWS.invoices.update(); });
@@ -442,6 +446,12 @@ VIEWS.invoices = {
       <div class="stat"><b>${money(walkOwe)}</b><span>Customers owe</span></div>
       <div class="stat"><b>${money(billed)}</b><span>Billed this month</span></div>`;
     const q = UI.invQ.trim().toLowerCase();
+    // Who owes us: one line per fleet or customer, with one tap to record their payment
+    { const box = $("#oweBox"); const groups = new Map();
+      if (UI.invFilter === "unpaid" && !q) for (const x of unpaid) { if (UI.invKind !== "all" && (x.i.kind === "fleet") !== (UI.invKind === "fleet")) continue; const k = x.i.kind === "fleet" && x.i.fleetId ? "f:" + x.i.fleetId : "c:" + (x.i.billTo?.name || "").trim().toLowerCase(); const g = groups.get(k) || { k, fleet: x.i.kind === "fleet" && x.i.fleetId, name: x.i.kind === "fleet" ? (byId("fleets", x.i.fleetId)?.name || x.i.billTo?.name) : x.i.billTo?.name, ids: [], bal: 0, old: x.i.date }; g.ids.push(x.i.id); g.bal = r2(g.bal + x.s.bal); if ((x.i.date || "") < (g.old || "")) g.old = x.i.date; groups.set(k, g); }
+      const gl = [...groups.values()].sort((a, b) => b.bal - a.bal);
+      box.innerHTML = gl.length ? `<div class="box owe"><h3>Who owes us</h3>${gl.map((g, n) => `<div class="owerow"><div class="main"><b>${esc(g.name || "Customer")}</b> ${g.fleet ? pill("fleet", "Fleet") : ""}<div class="muted" style="font-size:13px">${g.ids.length} invoice${g.ids.length === 1 ? "" : "s"} · oldest ${esc(shortDate(g.old))}</div></div><b class="neg">${money(g.bal)}</b><button class="btn small good" data-og="${n}">${g.fleet && g.ids.length > 1 ? "Fleet paid…" : "Got paid"}</button></div>`).join("")}</div>` : "";
+      $$("[data-og]", box).forEach(b => b.onclick = () => { const g = gl[+b.dataset.og]; if (g.ids.length === 1) openTakePayment(g.ids[0]); else if (g.fleet) openFleet(g.fleet); else { UI.invQ = g.name || ""; $("#invQ").value = UI.invQ; VIEWS.invoices.update(); } }); }
     let list = all.filter(x => UI.invFilter === "all" || (UI.invFilter === "paid" ? x.s.status === "paid" : x.s.status !== "paid"));
     if (UI.invKind !== "all") list = list.filter(x => (x.i.kind === "fleet") === (UI.invKind === "fleet"));
     if (q) list = list.filter(x => ["inv-" + x.i.number, x.i.billTo?.name, vehLabel(x.i.vehicle), x.i.vehicle?.vin].join(" ").toLowerCase().includes(q));
@@ -987,15 +997,12 @@ function openInvoice(id, fresh) {
     <div class="box"><h3>Parts & labour</h3><div id="linesBox">${linesEditor(d.lines)}</div>
       <div id="iTotals"></div></div>
     <div class="box"><h3>Payments <span id="iStatus"></span></h3><div id="iPays"></div>
-      <div id="iPayNow"><div class="muted" style="font-size:13px;margin-top:6px">Got paid? Tap how, then Mark paid.</div>${chipsHTML("iM", PAY_METHODS, "")}
-      <button class="btn good" id="pFull" style="width:100%">Mark paid</button></div>
-      <details id="iPart" style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-weight:600">Paid only part of it?</summary>
-      <div class="grid g3" style="align-items:end">
-        <label class="f">Date<input type="date" id="pDate" value="${today()}"></label>
-        <label class="f">How paid<select id="pMethod">${methodOpts(d.kind === "fleet" ? "Cheque" : "Debit")}</select></label>
-        <label class="f">Amount<input type="number" inputmode="decimal" step="0.01" id="pAmt"></label>
-        <label class="f full">Reference (cheque #, transaction #)<input type="text" id="pRef"></label>
-      </div><div class="row"><button class="btn" id="pAdd">Record part payment</button><span class="muted" style="font-size:13px">Saves the invoice too.</span></div></details></div>
+      <div id="iPayNow" class="paynow"><h3 style="margin:10px 0 6px">Got paid?</h3>
+        <label class="f">Amount they paid<input type="number" inputmode="decimal" step="0.01" id="pAmt" class="bigamt"></label>
+        <div class="muted" id="pHint" style="font-size:13px"></div>
+        ${chipsHTML("iM", PAY_METHODS, "")}
+        <details class="more"><summary>Date or reference (cheque #)</summary><div class="grid"><label class="f">Date paid<input type="date" id="pDate" value="${today()}"></label><label class="f">Reference<input type="text" id="pRef" placeholder="Cheque #, e-transfer ref"></label></div></details>
+        <button class="btn good" id="pFull" style="width:100%;margin-top:8px">Mark paid</button></div></div>
     <div class="box"><h3>Invoice</h3><div class="grid g3">
       <label class="f">Invoice date<input type="date" id="iDate" value="${esc(d.date)}"></label>
       <label class="f">Terms<input type="text" id="iTerms" value="${esc(d.terms || "")}"></label>
@@ -1059,10 +1066,10 @@ function openInvoice(id, fresh) {
         const s = invState(d);
         $("#iTotals", root).innerHTML = totalsHTML(s, d.hstRate, `<span class="muted">Paid</span><span>${money(s.paid)}</span><span><b>Balance</b></span><span><b>${money(s.bal)}</b></span>`);
         $("#iStatus", root).innerHTML = pill(s.status);
-        $("#pAmt", root).placeholder = s.bal > 0 ? s.bal.toFixed(2) : "0.00";
-        const owing = s.total > 0 && s.bal > 0.004; $("#iPayNow", root).hidden = !owing; $("#iPart", root).hidden = !owing;
-        $("#pFull", root).textContent = "Mark paid · " + money(s.bal);
-        $("#iPays", root).innerHTML = d.payments.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>How</th><th>Reference</th><th class="n">Amount</th><th></th></tr></thead><tbody>${d.payments.map((p, k) => p.void ? `<tr class="muted"><td><s>${esc(shortDate(p.date))}</s></td><td><s>${esc(p.method)}</s></td><td>Voided: ${esc(p.voidReason || "")}</td><td class="n"><s>${money(p.amount)}</s></td><td></td></tr>` : `<tr><td>${esc(shortDate(p.date))}</td><td>${esc(p.method)}${p.entryId ? " · taken earlier" : ""}</td><td>${esc(p.ref || "")}</td><td class="n">${money(p.amount)}</td><td class="n"><button class="btn small" data-rmp="${k}">${p.entryId ? "Unlink" : "Void"}</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">No payments yet.</div>`;
+        const owing = s.total > 0 && s.bal > 0.004; $("#iPayNow", root).hidden = !owing;
+        const pa = $("#pAmt", root); if (document.activeElement !== pa) pa.value = owing ? s.bal.toFixed(2) : "";
+        payLabel();
+        $("#iPays", root).innerHTML = d.payments.length ? `<div class="paylist">${d.payments.map((p, k) => p.void ? `<div class="payrow muted"><span><s>${esc(shortDate(p.date))} · ${esc(p.method)}</s><small>Voided: ${esc(p.voidReason || "")}</small></span><b><s>${money(p.amount)}</s></b><span></span></div>` : `<div class="payrow"><span>${esc(shortDate(p.date))} · ${esc(p.method)}${p.entryId ? " · taken earlier" : ""}${p.ref ? `<small>${esc(p.ref)}</small>` : ""}</span><b>${money(p.amount)}</b><button class="btn small" data-rmp="${k}">${p.entryId ? "Unlink" : "Void"}</button></div>`).join("")}</div>` : `<div class="muted">No payments yet.</div>`;
         $$("[data-rmp]", root).forEach(b => b.onclick = async () => {
           const k = +b.dataset.rmp, p = d.payments[k];
           if (p.entryId) { const e = byId("entries", p.entryId); if (e) { const ec = clone(e); delete ec.id; ec.invoiceId = ""; await save("entries", e.id, ec).catch(() => {}); } d.payments.splice(k, 1); show(); await doSave(true); toast("Unlinked. The money stays in the register once."); return; }
@@ -1087,20 +1094,25 @@ function openInvoice(id, fresh) {
         const { id: _i, _vq, _vanNew, _newFleet, ...data } = d;
         try { await save("invoices", d.id, data); if (!quiet) toast("Invoice saved"); return true; } catch (e) { return false; }
       }
-      $("#pAdd", root).onclick = async () => {
-        const s = invState(d); const amt = r2(num($("#pAmt", root).value));
-        if (amt <= 0) { toast("Enter the amount paid"); return; }
-        if (amt > s.bal + 0.004) { toast(`That's more than the ${money(s.bal)} owing`); $("#pAmt", root).value = s.bal.toFixed(2); return; }
-        d.payments.push({ date: $("#pDate", root).value || today(), method: $("#pMethod", root).value, amount: r2(amt), ref: $("#pRef", root).value.trim(), ...stamp() });
-        $("#pAmt", root).value = ""; $("#pRef", root).value = ""; show();
-        if (await doSave(true)) toast(`Payment of ${money(amt)} recorded`); else { d.payments.pop(); show(); }
-      };
       const getIM = bindChips(root, "iM");
+      function payLabel() {
+        const s = invState(d), amt = r2(num($("#pAmt", root).value)), btn = $("#pFull", root), hint = $("#pHint", root);
+        if (!(s.bal > 0.004)) return;
+        if (amt > s.bal + 0.004) { btn.textContent = "More than owing"; hint.textContent = `Only ${money(s.bal)} is owing.`; }
+        else if (amt > 0 && amt < s.bal - 0.004) { btn.textContent = `Save part payment · ${money(amt)}`; hint.textContent = `${money(r2(s.bal - amt))} will still be owing. It stays on the Unpaid list until it's paid.`; }
+        else { btn.textContent = `Mark paid · ${money(s.bal)}`; hint.textContent = "Paid only part? Change the amount."; }
+      }
+      $("#pAmt", root).addEventListener("input", payLabel);
+      $("#pAmt", root).addEventListener("focus", e => e.target.select());
       $("#pFull", root).onclick = async () => {
         const m = getIM(); if (!m) { toast("Tap how they paid first"); return; }
         const s = invState(d); if (!(s.bal > 0.004)) { toast("Already paid in full"); return; }
-        d.payments.push({ date: today(), method: m, amount: r2(s.bal), ref: "", ...stamp() }); show();
-        if (await doSave(true)) toast(`INV-${d.number} paid in full (${m})`); else { d.payments.pop(); show(); }
+        const amt = r2(num($("#pAmt", root).value));
+        if (!(amt > 0)) { toast("Type the amount they paid"); return; }
+        if (amt > s.bal + 0.004) { toast(`That's more than the ${money(s.bal)} owing`); $("#pAmt", root).value = s.bal.toFixed(2); payLabel(); return; }
+        d.payments.push({ date: $("#pDate", root).value || today(), method: m, amount: amt, ref: $("#pRef", root).value.trim(), ...stamp() });
+        $("#pRef", root).value = ""; $("#pAmt", root).blur(); show();
+        if (await doSave(true)) { const left = invState(d).bal; toast(left > 0.004 ? `${money(amt)} recorded. ${money(left)} still owing.` : `INV-${d.number} paid in full (${m})`); } else { d.payments.pop(); show(); }
       };
       $("#iSave", root).onclick = async () => { if (await doSave()) closeSheet(); };
       $("#iClose", root).onclick = closeSheet;
