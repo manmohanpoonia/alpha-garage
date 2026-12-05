@@ -1731,16 +1731,20 @@ function openReceive() {
 }
 
 function openPay(preCat) {
-  let cat = ""; const sel = new Set();
+  let cat = "", sup = ""; const sel = new Set();
+  const supNames = () => [...new Set([...Object.entries(S.supplierInvoices.reduce((m, x) => (m[x.supplierName] = (m[x.supplierName] || 0) + 1 + (x.paid ? 0 : 100), m), {})).filter(x => x[0]).sort((a, b) => b[1] - a[1]).map(x => x[0]), ...S.suppliers.map(x => x.name).sort((a, b) => a.localeCompare(b))])].filter(Boolean);
   const CATS = ["Supplier bill", "Wages", "Rent", "Shop supplies", "Fuel", "Owner took cash", "Bank deposit", "Other"];
   const WHO = { Wages: "Employee name", Rent: "Landlord", "Shop supplies": "Store", Fuel: "Gas station", Other: "Paid to" };
   openSheet({
     title: "Money out",
     body: `<div class="box"><h3>What for?</h3><div class="methods supchips" id="pyCats">${CATS.map(c => `<button type="button" data-qc="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("")}</div></div>
-      <div class="box" id="pyInv" hidden><h3>Paying a supplier bill</h3><div class="picklist" id="pyList"></div>
-        <div class="row"><button class="btn" id="pyNewSI">+ New supplier bill (picture or cash)</button></div></div>
+      <div class="box" id="pyInv" hidden><h3>Which supplier?</h3><div class="methods supchips" id="pySups"></div>
+        <input type="text" id="pySupNew" placeholder="New supplier name" hidden style="margin-top:6px">
+        <div id="pyBills" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:6px"><button class="btn small" id="pyNewSI">Add a bill with a picture instead</button></div></div>
       <div id="pyRest" hidden>
         <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="pyAmt" class="bigamt" placeholder="0.00">
+          <label class="check" id="pyHasInvRow" hidden><input type="checkbox" id="pyHasInv" checked> Supplier gave an invoice (HST included)</label>
           <div class="grid" id="pyWhoRow"><label class="f" id="pyToL">Paid to<input type="text" id="pyTo"></label><label class="f">Note<input type="text" id="pyDesc" placeholder="optional"></label></div></div>
         <div class="box"><h3>How was it paid?</h3>${chipsHTML("pyM", PAY_METHODS, "Cash")}</div>
         <details class="box fold"><summary><h3>Date or reference</h3></summary><div class="grid"><label class="f">Date<input type="date" id="pyDate" value="${today()}"></label><label class="f">Reference<input type="text" id="pyRef" placeholder="Cheque #, card last 4"></label></div></details>
@@ -1750,14 +1754,17 @@ function openPay(preCat) {
       const getM = bindChips(root, "pyM");
       const pick = c => {
         cat = c; $$("[data-qc]", root).forEach(x => x.setAttribute("aria-pressed", x.dataset.qc === c));
-        const sup = c === "Supplier bill"; $("#pyInv", root).hidden = !sup; $("#pyRest", root).hidden = false;
-        $("#pyWhoRow", root).hidden = sup; $("#pyToL", root).hidden = c === "Owner took cash" || c === "Bank deposit";
+        const sup = c === "Supplier bill"; $("#pyInv", root).hidden = !sup; if (!sup) $("#pyHasInvRow", root).hidden = true; $("#pyRest", root).hidden = false;
+        $("#pyWhoRow", root).hidden = false; $("#pyToL", root).hidden = sup || c === "Owner took cash" || c === "Bank deposit"; if (sup) { $("#pyDesc", root).placeholder = "What was it for? (optional)"; } else $("#pyToL", root).hidden = c === "Owner took cash" || c === "Bank deposit";
         $("#pyToL", root).firstChild.textContent = WHO[c] || "Paid to"; $("#pyDesc", root).placeholder = c === "Other" ? "What was it for? (required)" : "optional";
         if (c === "Owner took cash" || c === "Bank deposit") $('#pyM [data-m="Cash"]', root).click();
         if (sup) sheet.refresh(); else setTimeout(() => $("#pyAmt", root).focus(), 30);
+        if (sup) $("#pyDesc", root).placeholder = "What was it for? (optional)";
       };
       $$("[data-qc]", root).forEach(b => b.onclick = () => pick(b.dataset.qc));
       $("#pyNewSI", root).onclick = () => openSI(null);
+      sheet.pickSup = n => { sup = n; sel.clear(); $("#pySupNew", root).hidden = n !== "__new"; if (n === "__new") { sup = ""; $("#pySupNew", root).value = ""; $("#pySupNew", root).focus(); } const un = S.supplierInvoices.filter(x => !x.paid && x.supplierName === n); un.forEach(x => sel.add(x.id)); const t = r2(un.reduce((a, x) => a + siOwed(x), 0)); $("#pyAmt", root).value = t ? t.toFixed(2) : ""; sheet.refresh(); if (!t) setTimeout(() => $("#pyAmt", root).focus(), 30); };
+      $("#pySupNew", root).oninput = e => { sup = e.target.value.trim(); $("#pyHasInvRow", root).hidden = !sup; };
       sheet.isOwn = () => false;
       if (preCat) pick(CATS.includes(preCat) ? preCat : "Other");
       $("#pyClose", root).onclick = closeSheet;
@@ -1769,7 +1776,16 @@ function openPay(preCat) {
         $("#pyGo", root).disabled = true;
         try {
           if (cat === "Supplier bill") {
-            const xs = [...sel].map(id => byId("supplierInvoices", id)).filter(Boolean); if (!xs.length) { toast("Tap the bill you're paying, or + New supplier bill"); $("#pyGo", root).disabled = false; return; }
+            if (!sup) { toast("Tap the supplier, or + New"); $("#pyGo", root).disabled = false; return; }
+            const xs = [...sel].map(id => byId("supplierInvoices", id)).filter(Boolean);
+            if (!xs.length) {
+              // no bill in the app yet: this payment creates one, already paid
+              const has = $("#pyHasInv", root).checked, sub = has ? r2(amt / (1 + HST / 100)) : amt, desc = $("#pyDesc", root).value.trim();
+              if (!S.suppliers.some(x => x.name.toLowerCase() === sup.toLowerCase())) await save("suppliers", newId("suppliers"), { name: sup }).catch(() => {});
+              const at = new Date().toISOString();
+              await save("supplierInvoices", newId("supplierInvoices"), { supplierName: sup, invoiceNo: "", date, subtotal: sub, hst: r2(amt - sub), total: amt, items: [], workOrderId: "", attachments: [], paid: true, paidDate: date, paidAt: at, paidBy: ME, method, ref, notes: desc, noInv: !has });
+              toast(`${money(amt)} paid to ${sup} (${method})`); closeSheet(); return;
+            }
             const tot = r2(xs.reduce((a, x) => a + siOwed(x), 0)); if (amt > tot + 0.004) { toast(`That's more than the ${money(tot)} owing on the bills you picked`); $("#pyGo", root).disabled = false; return; }
             const at = new Date().toISOString(); const credits = xs.filter(x => num(x.total) < 0), bills = xs.filter(x => num(x.total) >= 0).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
             let left = r2(amt + credits.reduce((a, x) => a - siOwed(x), 0));
@@ -1789,10 +1805,15 @@ function openPay(preCat) {
       };
     },
     refresh() {
-      const box = $("#pyList"); if (!box) return;
-      const list = S.supplierInvoices.filter(x => !x.paid).sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || "") || (a.date || "").localeCompare(b.date || ""));
-      box.innerHTML = list.length ? list.map(x => `<label><input type="checkbox" data-pk="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""}><span class="main"><b>${esc(x.supplierName)}</b> <span class="muted">${x.invoiceNo ? "#" + esc(x.invoiceNo) : ""}${x.credit ? " · credit" : ""}</span><small>${esc(shortDate(x.date))}${siPaidSoFar(x) ? " · part paid" : ""}</small></span><b class="money">${money(siOwed(x))}</b></label>`).join("") + `<div class="muted" style="font-size:12.5px">Tap the bill. Paying only part? Change the amount below.</div>` : `<div class="muted">No unpaid supplier bills. Just bought parts? Tap + New supplier bill.</div>`;
-      $$("[data-pk]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.pk) : sel.delete(c.dataset.pk); const t = r2([...sel].reduce((a, id) => a + siOwed(byId("supplierInvoices", id) || { paid: true }), 0)); $("#pyAmt").value = t ? t.toFixed(2) : ""; });
+      const sb = $("#pySups"); if (!sb) return;
+      const names = supNames(); const owe = n => r2(S.supplierInvoices.filter(x => !x.paid && x.supplierName === n).reduce((a, x) => a + siOwed(x), 0));
+      sb.innerHTML = names.map(n => { const o = owe(n); return `<button type="button" data-psup="${esc(n)}" aria-pressed="${n === sup}">${esc(n)}${o ? ` <small style="opacity:.8">· owe ${money(o)}</small>` : ""}</button>`; }).join("") + `<button type="button" data-psup="__new" aria-pressed="${!$("#pySupNew").hidden}">+ New supplier</button>`;
+      $$("[data-psup]", sb).forEach(b => b.onclick = () => sheet.pickSup(b.dataset.psup));
+      if (!names.length && $("#pySupNew").hidden) { $("#pySupNew").hidden = false; }
+      const box = $("#pyBills"); const list = sup ? S.supplierInvoices.filter(x => !x.paid && x.supplierName === sup).sort((a, b) => (a.date || "").localeCompare(b.date || "")) : [];
+      $("#pyHasInvRow").hidden = !(cat === "Supplier bill" && sup && !list.length);
+      box.innerHTML = !sup ? "" : list.length ? `<div class="muted" style="font-size:13px;margin-bottom:4px">Unpaid bills from ${esc(sup)}. Untick any you're not paying.</div><div class="picklist">${list.map(x => `<label><input type="checkbox" data-pk="${esc(x.id)}" ${sel.has(x.id) ? "checked" : ""}><span class="main"><b>${x.invoiceNo ? "#" + esc(x.invoiceNo) : "Bill"}</b> <span class="muted">${esc(shortDate(x.date))}${x.credit ? " · credit" : ""}</span><small>${siPaidSoFar(x) ? "part paid" : ""}</small></span><b class="money">${money(siOwed(x))}</b></label>`).join("")}</div><div class="muted" style="font-size:12.5px">Paying only part? Change the amount.</div>` : `<div class="muted" style="font-size:13px">Nothing owing to ${esc(sup)}. Type the amount you're paying now and it's saved as a paid bill.</div>`;
+      $$("[data-pk]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.pk) : sel.delete(c.dataset.pk); const t = r2([...sel].reduce((a, id) => a + siOwed(byId("supplierInvoices", id) || { paid: true }), 0)); $("#pyAmt").value = t ? t.toFixed(2) : ""; $("#pyHasInvRow").hidden = sel.size > 0; });
     }
   });
 }
@@ -1844,6 +1865,10 @@ boot();
 })();
 </script>
 
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(r => { document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {}));
+// When the app is opened again, quietly check whether a newer version is live and reload to it
+(() => { let mine = null; const sig = t => (t.match(/<meta name="build" content="([^"]+)"/) || [])[1] || String(t.length);
+  const check = () => fetch(location.pathname, { cache: "no-store" }).then(r => r.text()).then(t => { const v = sig(t); if (mine === null) mine = v; else if (v !== mine && !document.querySelector(".sheet")) location.reload(); }).catch(() => {});
+  addEventListener("load", check); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); }); })();</script>
 </body>
 </html>
