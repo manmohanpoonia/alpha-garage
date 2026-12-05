@@ -202,6 +202,7 @@ nav.tabs a.navhide{display:none}.seg.moneyseg{display:flex;margin-bottom:12px}.m
 .nfbox{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:8px}
 .loosebox{margin-top:12px;padding:10px;border-radius:10px;background:var(--warn-soft)}
 .supacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.supchips button{font-size:15px;padding:10px 14px}
 .vanpick{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0 10px}
 .vanlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .vanrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
@@ -1456,12 +1457,13 @@ function openSI(id, woId, opts) {
   const PAIDBY = ["Not paid yet", ...PAY_METHODS.filter(m => m !== "Bank transfer")];
   const curPay = existing ? (d.paid ? (d.method || "Cash") : "Not paid yet") : (d.noInv ? "Cash" : "");
   const topSup = Object.entries(S.supplierInvoices.reduce((m, x) => (m[x.supplierName] = (m[x.supplierName] || 0) + 1, m), {})).filter(x => x[0]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-  const supChips = [...new Set([...topSup, ...S.suppliers.map(x => x.name)])].slice(0, 8);
+  const supChips = [...new Set([...topSup, ...S.suppliers.map(x => x.name).sort((a, b) => a.localeCompare(b))])].filter(Boolean);
   const body = `
     <div class="seg" role="group" style="display:flex;margin-bottom:12px"><button data-sk="inv" aria-pressed="${!d.noInv}" style="flex:1">Supplier gave an invoice</button><button data-sk="none" aria-pressed="${!!d.noInv}" style="flex:1">No invoice (cash)</button></div>
-    <div class="box"><h3>1. Supplier</h3><input type="text" id="sName" list="supList" value="${esc(d.supplierName)}" placeholder="Supplier name">
-      <datalist id="supList">${S.suppliers.map(s => `<option value="${esc(s.name)}">`).join("")}</datalist>
-      ${supChips.length ? `<div class="methods" style="margin-top:6px">${supChips.map(n => `<button type="button" data-sup="${esc(n)}" aria-pressed="${n === d.supplierName}">${esc(n)}</button>`).join("")}</div>` : ""}</div>
+    <div class="box"><h3>1. Tap the supplier</h3>
+      ${supChips.length ? `<div class="methods supchips">${supChips.map(n => `<button type="button" data-sup="${esc(n)}" aria-pressed="${n === d.supplierName}">${esc(n)}</button>`).join("")}<button type="button" id="sSupNew" aria-pressed="false">+ New supplier</button></div>` : `<div class="muted" style="font-size:13px">Type the supplier's name once. After that it's a button here.</div>`}
+      <input type="text" id="sName" list="supList" value="${esc(d.supplierName)}" placeholder="Supplier name" ${supChips.length && (!d.supplierName || supChips.includes(d.supplierName)) ? "hidden" : ""} style="margin-top:6px">
+      <datalist id="supList">${S.suppliers.map(s => `<option value="${esc(s.name)}">`).join("")}</datalist></div>
     <div class="box" id="sPicBox" ${d.noInv ? "hidden" : ""}><h3>2. Picture of the invoice</h3><div class="att" id="sAtt"></div>
       <div class="row" id="sFileRow"><label class="btn primary" for="sCam" id="sCamLbl">Take picture</label><input type="file" id="sCam" accept="image/*" capture="environment" hidden>
         <label class="btn" for="sFile" id="sFileLbl">Upload photo or PDF</label><input type="file" id="sFile" accept="image/*,application/pdf" multiple hidden></div></div>
@@ -1499,7 +1501,8 @@ function openSI(id, woId, opts) {
       $("#sSub", root).oninput = fromSub; $("#sTot", root).oninput = fromTot; hstHint();
       $("#sHst", root).oninput = () => { const s = num($("#sSub", root).value), h = num($("#sHst", root).value); if (s) $("#sTot", root).value = r2(s + h).toFixed(2); hstHint(); };
       const getPM = bindChips(root, "sPM");
-      $$("[data-sup]", root).forEach(b => b.onclick = () => { $("#sName", root).value = b.dataset.sup; $$("[data-sup]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); });
+      $$("[data-sup]", root).forEach(b => b.onclick = () => { $("#sName", root).value = b.dataset.sup; $("#sName", root).hidden = true; $$("[data-sup], #sSupNew", root).forEach(x => x.setAttribute("aria-pressed", x === b)); });
+      if ($("#sSupNew", root)) $("#sSupNew", root).onclick = () => { $$("[data-sup]", root).forEach(x => x.setAttribute("aria-pressed", "false")); $("#sSupNew", root).setAttribute("aria-pressed", "true"); const i = $("#sName", root); i.value = ""; i.hidden = false; i.focus(); };
       $$("[data-sk]", root).forEach(b => b.onclick = () => { d.noInv = b.dataset.sk === "none"; $$("[data-sk]", root).forEach(x => x.setAttribute("aria-pressed", x === b));
         $("#sPicBox", root).hidden = d.noInv; $("#sForRow", root).hidden = !d.noInv; $("#sNoRow", root).hidden = d.noInv; $("#sAmtH", root).textContent = d.noInv ? "2. What was it for and how much" : "3. Total on the invoice"; $("#sPayH", root).textContent = (d.noInv ? "3" : "4") + ". How was it paid?";
         if (d.noInv && !getPM()) $('#sPM [data-m="Cash"]', root).click(); fromTot(); });
@@ -1534,7 +1537,7 @@ function openSI(id, woId, opts) {
         delete d._dupOk; d.method = d.paid ? pm : "On account"; d.ref = $("#sRef", root).value.trim(); d.notes = d.noInv ? [$("#sFor", root).value.trim(), $("#sNotes", root).value.trim()].filter(Boolean).join("\n") : $("#sNotes", root).value;
         if (d.noInv && !$("#sFor", root).value.trim()) { toast("Say what it was for"); $("#sFor", root).focus(); return; }
         d.items = d.items.filter(it => (it.desc || "").trim() || (it.partNo || "").trim() || num(it.cost)).map(it => ({ ...it, qty: num(it.qty) || 1, cost: num(it.cost) }));
-        if (!d.supplierName) { toast("Enter the supplier"); return; }
+        if (!d.supplierName) { toast("Tap the supplier, or + New supplier"); return; }
         if (!d.total) { toast("Enter the amount"); return; }
         if (!S.suppliers.some(s => s.name.toLowerCase() === d.supplierName.toLowerCase())) save("suppliers", newId("suppliers"), { name: d.supplierName }).catch(() => {});
         const { id: _i, ...data } = d;
