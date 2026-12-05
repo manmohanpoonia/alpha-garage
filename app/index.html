@@ -5,10 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#161b22">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="application-name" content="Alpha Auto">
+<meta name="format-detection" content="telephone=no">
 <meta name="apple-mobile-web-app-title" content="Alpha Auto">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 #loginWrap{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#eef1f4);padding:16px}
 #loginForm{width:100%;max-width:360px;background:var(--surface,#fff);color:var(--ink,#16202a);border:1px solid var(--line,#d6dce3);border-radius:14px;padding:22px;font-family:var(--f-body,system-ui)}
@@ -21,7 +26,7 @@
 #signOutBtn{display:block;margin:14px auto 0;max-width:720px;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--bad);font-weight:600;cursor:pointer}
 </style>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script src="supabase.min.js"></script>
 <script src="shim.js"></script>
 </head>
 <body>
@@ -68,7 +73,7 @@ nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;text-de
 nav.tabs a svg{width:20px;height:20px}
 nav.tabs .sm{display:none}
 @media (max-width:760px){nav.tabs .lg{display:none}nav.tabs .sm{display:inline}}
-.bigbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.bigbtns{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:16px}
 @media (max-width:1000px){.bigbtns{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .big.own{border-color:var(--warn)}.big.own svg{color:var(--warn)}
 @media (max-width:760px){nav.tabs a{font-size:11.5px!important;padding:6px 2px!important;min-width:0}}
@@ -76,7 +81,7 @@ body.mgr a[data-r="reports"]{display:none}
 details.more > summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;list-style:none;padding:4px 0}
 details.more > summary::-webkit-details-marker{display:none}
 details.more[open] > summary{margin-bottom:8px}
-@media (max-width:760px){.bigbtns{grid-template-columns:repeat(2,minmax(0,1fr))}.bigbtns .big:last-child:nth-child(odd){grid-column:1/-1}}
+@media (max-width:760px){#jobStats{display:none}.bigbtns{grid-template-columns:repeat(2,minmax(0,1fr))}.bigbtns .big:last-child:nth-child(odd){grid-column:1/-1}}
 .big{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:16px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;min-height:92px}
 .big svg{width:26px;height:26px}
 .big b{font-family:var(--f-display);font-size:19px;font-weight:700;line-height:1.1}
@@ -267,6 +272,8 @@ nav.tabs a.navhide{display:none}.seg.moneyseg{display:flex;margin-bottom:12px}.m
 <script>
 (() => {
 "use strict";
+let START_DO = (location.hash.match(/^#do-(\w+)/) || [])[1] || ""; if (START_DO) history.replaceState(null, "", "#today");
+addEventListener("load", () => setTimeout(() => { try { loadPDFLibs(); } catch (e) {} }, 2500));
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -311,7 +318,7 @@ const timeOf = iso => iso ? new Date(iso).toLocaleTimeString("en-CA", { hour: "n
 const loaded = new Set();
 let db = null, assets = null, downloads = null, DESK = null, DESK_STATE = "";
 
-function toast(msg) { const r = $("#toastRoot"); r.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = "", 2600); }
+function toast(msg) { const r = $("#toastRoot"); r.innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; r.firstChild.onclick = () => r.innerHTML = ""; clearTimeout(toast.t); toast.t = setTimeout(() => r.innerHTML = "", 2600); }
 function byId(col, id) { return S[col].find(x => x.id === id); }
 function nextNo(col, start) { return [...S[col], ...(VOIDED[col] || [])].reduce((m, x) => Math.max(m, Number(x.number) || 0), start - 1) + 1; }
 const VOIDABLE = ["invoices", "supplierInvoices", "entries", "workorders"]; const VOIDED = {};
@@ -369,7 +376,8 @@ async function boot() {
   c.use("desktop").then(async dk => { DESK = dk; try { DESK_STATE = (await dk?.install?.state()) || ""; } catch (e) { } paint(); }).catch(() => {});
   c.use("user").then(async u => { if (!u) return; USER = u; try { ME = (await u.id()) || ""; OWNER = !!(await u.isOwner()); } catch (e) { } paint(); }).catch(() => {});
   const timer = setTimeout(() => { if (loaded.size < COLS.length + 1) $("#syncState").textContent = "Can't reach saved data yet…"; }, 10000);
-  const done = () => { if (loaded.size >= COLS.length + 1) { clearTimeout(timer); $("#syncState").textContent = "Synced · " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }); } };
+  const done = () => { if (loaded.size >= COLS.length + 1) { clearTimeout(timer);
+      if (START_DO) { const a = { wo: () => openWO(null), in: () => openReceive(), out: () => openPay(), inv: () => openInvoice(null) }[START_DO]; START_DO = ""; if (a) setTimeout(a, 50); } $("#syncState").textContent = "Synced · " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }); } };
   db.doc("settings/shop").onSnapshot(s => { S.shop = { ...DEFAULT_SHOP, ...(s.exists ? s.data() : {}), hstRate: HST }; if (!s.metadata.fromCache) loaded.add("shop"); done(); paint(); }, err);
   for (const col of COLS) {
     db.collection(col).onSnapshot(snap => { const all = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (VOIDABLE.includes(col)) { S[col] = all.filter(x => !x.void); VOIDED[col] = all.filter(x => x.void); } else S[col] = all; if (!snap.metadata.fromCache) loaded.add(col); done(); paint(); }, err);
@@ -408,7 +416,7 @@ VIEWS.jobs = {
       <div class="chips" role="group" aria-label="Show">
         ${[["active", "In the shop"], ["done", "Completed"], ["all", "All"]].map(([k, l]) => `<button class="chip" data-jf="${k}" aria-pressed="${UI.jobFilter === k}">${l}</button>`).join("")}
       </div>
-      <input class="grow" type="search" id="jobQ" placeholder="Search plate, name, unit, WO #" value="${esc(UI.jobQ)}">
+      <input class="grow" type="search" id="jobQ" placeholder="Search plate, name, WO #" value="${esc(UI.jobQ)}">
       <button class="btn primary" id="newWO">+ New work order</button>
     </div>
     <div class="list" id="jobList"></div>`,
@@ -428,7 +436,7 @@ VIEWS.jobs = {
     $("#jobStats").innerHTML = `
       <div class="stat"><b>${active.length}</b><span>Vehicles in shop</span></div>
       <div class="stat"><b>${money(inToday)}</b><span>Taken in today</span></div>
-      <div class="stat"><b>${money(owedIn)}</b><span>Customers owe us</span></div>
+      <div class="stat"><b>${money(owedIn)}</b><span>People owe us</span></div>
       <div class="stat"><b>${money(owedOut)}</b><span>We owe suppliers</span></div>`;
     const q = UI.jobQ.trim().toLowerCase();
     let list = UI.jobFilter === "active" ? active : UI.jobFilter === "done" ? wos.filter(w => w.status === "done") : wos;
@@ -590,6 +598,7 @@ const IC = {
   in: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v13M6 11l6 6 6-6M4 20h16"/></svg>',
   out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V7M6 13l6-6 6 6M4 4h16"/></svg>',
   inv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>'
 };
 VIEWS.today = {
@@ -601,9 +610,10 @@ VIEWS.today = {
       <button class="big wo" data-b="wo">${IC.wo}<b>Car in</b><small>New work order</small></button>
       <button class="big in" data-b="in">${IC.in}<b>Receive money</b><small>Payment or cash job</small></button>
       <button class="big out" data-b="out">${IC.out}<b>Money out</b><small>Bills, wages, owner</small></button>
+      <button class="big" data-b="inv">${IC.doc}<b>New invoice</b><small>Without a work order</small></button>
       <button class="big" data-b="si">${IC.inv}<b>Supplier bill</b><small>Picture or cash</small></button>
       <button class="big ${cl ? "done" : ""}" data-b="close">${IC.close}<b>${cl ? "Day closed" : "Close day"}</b><small>${cl ? (Math.abs(num(cl.diff)) < 0.005 ? "Cash balanced" : (num(cl.diff) > 0 ? "Cash over by " : "Cash short by ") + money(Math.abs(num(cl.diff)))) : "Count the cash"}</small></button>`;
-    const act = { wo: () => openWO(null), in: () => openReceive(), out: () => openPay(), own: () => openPay("Owner took cash"), si: () => openSI(null), close: () => openClosing(td) };
+    const act = { wo: () => openWO(null), in: () => openReceive(), out: () => openPay(), own: () => openPay("Owner took cash"), si: () => openSI(null), inv: () => openInvoice(null), close: () => openClosing(td) };
     $$("[data-b]").forEach(b => b.onclick = act[b.dataset.b]);
     const ec = expectedCash(td), f = ec.f;
     const active = S.workorders.filter(w => w.status !== "done");
@@ -905,19 +915,16 @@ function openWO(id, preset) {
         const pickedVan = d.vehicleId && byId("vehicles", d.vehicleId);
         $("#custBox", root).innerHTML = d.kind === "fleet" ? `<div class="grid">
           <label class="f">Fleet<select id="wFleet"><option value="">Choose…</option>${S.fleets.slice().sort((a, b) => (a.name || "").localeCompare(b.name || "")).map(f => `<option value="${esc(f.id)}" ${f.id === d.fleetId ? "selected" : ""}>${esc(f.name)}</option>`).join("")}<option value="__new" ${d.fleetId === "__new" ? "selected" : ""}>+ New fleet…</option></select></label>
-          <label class="f">Fleet PO / reference<input type="text" id="wPO" value="${esc(d.po || "")}"></label>
           </div>${d.fleetId === "__new" ? nfForm(d._nf ||= {}, "wNewFleet") : ""}
           ${!d.fleetId ? "" : pickedVan ? `<div class="vanpick"><div><b>${esc(vehLabel(pickedVan))}</b>${pickedVan.plate && pickedVan.vin ? `<div class="muted" style="font-size:13px">VIN ${esc(pickedVan.vin)}</div>` : `<div style="font-size:13px;color:var(--bad,#b91c1c)">${!pickedVan.plate ? "Plate" : "VIN"} missing for this van. Enter it below.</div>`}</div><button class="btn small" id="wVanChange">Change van</button></div>` :
-            d._vanNew ? `<div class="vanpick"><div><b>New van</b><div class="muted" style="font-size:13px">Fill in unit #, plate or VIN below. It's saved under this fleet.</div></div><button class="btn small" id="wVanChange">Pick existing van</button></div>
-              <div class="grid"><label class="f">Unit #<input type="text" data-v="unit" value="${esc(d.vehicle.unit || "")}"></label></div><div class="muted" style="font-size:13px">Enter the plate and VIN below.</div>` :
-            `<label class="f">Van <span class="muted" style="font-size:13px">pick one, or just type the plate and VIN below for a new van</span><input type="search" id="wVanQ" value="${esc(d._vq || "")}" placeholder="Search unit #, plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="wVanList"></div>`}
+            d._vanNew ? `<div class="vanpick"><div><b>New van</b><div class="muted" style="font-size:13px">Enter the plate and VIN below. It's saved under this fleet.</div></div><button class="btn small" id="wVanChange">Pick existing van</button></div>` :
+            `<label class="f">Van <span class="muted" style="font-size:13px">pick one, or just type the plate and VIN below for a new van</span><input type="search" id="wVanQ" value="${esc(d._vq || "")}" placeholder="Search plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="wVanList"></div>`}
           ${S.fleets.length ? "" : `<div class="muted">No fleets yet. Pick "+ New fleet…" to add one.</div>`}` :
           `<div class="grid"><label class="f">Customer name<input type="text" id="wCName" value="${esc(d.customer.name || "")}"></label>
            <label class="f">Phone<input type="tel" id="wCPhone" value="${esc(d.customer.phone || "")}"></label></div>`;
         if (d.kind === "fleet") {
           const fillV = () => $$("[data-v]", root).forEach(i => i.value = d.vehicle[i.dataset.v] || "");
           $("#wFleet", root).onchange = e => { d.fleetId = e.target.value; d.vehicleId = ""; d._vanNew = d.fleetId === "__new"; d._vq = ""; drawCust(); if (d.fleetId === "__new") $("#wNewFleet", root)?.focus(); else $("#wVanQ", root)?.focus(); };
-          $("#wPO", root).oninput = e => d.po = e.target.value;
           if ($("#wNewFleet", root)) $("#wNewFleet", root).oninput = e => { d._nf.name = e.target.value; d._newFleet = e.target.value; };
           $$("[data-nf]", root).forEach(i => i.oninput = () => d._nf[i.dataset.nf] = i.value);
           if ($("#wVanChange", root)) $("#wVanChange", root).onclick = () => { d.vehicleId = ""; d._vanNew = false; d.vehicle = { odometer: d.vehicle.odometer || "" }; fillV(); drawCust(); $("#wVanQ", root)?.focus(); };
@@ -929,7 +936,7 @@ function openWO(id, preset) {
               + (!q && list.length > 8 ? `<div class="muted" style="font-size:13px;padding:4px 2px">Type to search all ${list.length} vans</div>` : "")
               + `<button type="button" class="vanrow add" id="wVanNew">+ Add new van${q ? ` "${esc(d._vq.trim())}"` : ""}</button>`;
             $$("[data-vid]", box).forEach(b => b.onclick = () => { const v = byId("vehicles", b.dataset.vid); d.vehicleId = v.id; d._vq = ""; d.vehicle = { ...d.vehicle, unit: v.unit || "", year: v.year || "", make: v.make || "", model: v.model || "", plate: v.plate || "", vin: v.vin || "" }; fillV(); drawCust(); drawHist && drawHist(); });
-            $("#wVanNew", box).onclick = () => { const t = (d._vq || "").trim(); d._vanNew = true; d.vehicleId = ""; d.vehicle = { odometer: d.vehicle.odometer || "" }; if (t) { if (/^\d{1,5}$/.test(t)) d.vehicle.unit = t; else if (t.length >= 11) d.vehicle.vin = t.toUpperCase(); else d.vehicle.plate = t.toUpperCase(); } d._vq = ""; fillV(); drawCust(); const u = $("#custBox [data-v=unit]", root); u && !u.value ? u.focus() : $(".grid.g3 [data-v=year]", root)?.focus(); };
+            $("#wVanNew", box).onclick = () => { const t = (d._vq || "").trim(); d._vanNew = true; d.vehicleId = ""; d.vehicle = { odometer: d.vehicle.odometer || "" }; if (t) { if (t.length >= 11) d.vehicle.vin = t.toUpperCase(); else d.vehicle.plate = t.toUpperCase(); } d._vq = ""; fillV(); drawCust(); const u = $("#custBox [data-v=unit]", root); u && !u.value ? u.focus() : $(".grid.g3 [data-v=year]", root)?.focus(); };
           };
           if ($("#wVanQ", root)) { $("#wVanQ", root).oninput = e => { d._vq = e.target.value; drawVans(); }; drawVans(); }
         } else {
@@ -1065,11 +1072,10 @@ function openInvoice(id, fresh) {
         <div id="iLoose"></div></div></div>
     <div class="box"><h3>Invoice</h3><div class="grid g3">
       <label class="f">Invoice date<input type="date" id="iDate" value="${esc(d.date)}"></label>
-      <label class="f">Terms<input type="text" id="iTerms" value="${esc(d.terms || "")}"></label>
-      <label class="f">PO / reference<input type="text" id="iPO" value="${esc(d.po || "")}"></label></div>
+      <label class="f">Terms<input type="text" id="iTerms" value="${esc(d.terms || "")}"></label></div>
       ${d.workOrderId ? `<div class="muted" style="font-size:13px">From work order WO-${esc(d.workOrderNo || "")}${d.kind === "fleet" ? " · Fleet invoice" : ""}</div>` : ""}</div>
     <details class="box fold" id="iBillBox" ${d.kind === "fleet" && d.fleetId && d.fleetId !== "__new" ? "" : "open"}><summary><h3>Bill to <span class="muted" id="iBillSum" style="font-size:13px;font-family:var(--f-body);font-weight:400"></span></h3></summary><div class="grid">${bt("name", "Name / company")}${bt("contact", "Attention")}${bt("phone", "Phone", "tel")}${bt("email", "Email", "email")}<label class="f full">Address<textarea data-b="address" rows="2">${esc(d.billTo.address || "")}</textarea></label></div></details>
-    <div class="box"><h3>Vehicle</h3><div class="grid g3">${vv("unit", "Unit #")}${vv("year", "Year")}${vv("make", "Make")}${vv("model", "Model")}${vv("plate", "Plate *")}${vv("vin", "VIN *")}${vv("odometer", "Odometer (km)")}</div></div>
+    <div class="box"><h3>Vehicle</h3><div class="grid g3">${vv("year", "Year")}${vv("make", "Make")}${vv("model", "Model")}${vv("plate", "Plate *")}${vv("vin", "VIN *")}${vv("odometer", "Odometer (km)")}</div></div>
     <div class="box"><h3>Note on invoice</h3><textarea id="iNotes">${esc(d.notes || "")}</textarea></div>`;
   const foot = `<div class="left">${existing ? `<button class="btn danger" id="iDel">Void invoice</button>` : ""}</div>
     <button class="btn" id="iPdf">PDF</button><button class="btn good" id="iSend">Send</button><button class="btn" id="iClose">Close</button><button class="btn primary" id="iSave">Save</button>`;
@@ -1096,8 +1102,8 @@ function openInvoice(id, fresh) {
           ${d.fleetId === "__new" ? nfForm(d._nf ||= { name: d._newFleet || "" }, "iNewFleet") : ""}
           ${!d.fleetId ? "" : pv ? `<div class="vanpick"><div><b>${esc(vehLabel(pv))}</b>${pv.vin ? `<div class="muted" style="font-size:13px">VIN ${esc(pv.vin)}</div>` : ""}</div><button class="btn small" id="iVanChange">Change van</button></div>${!pv.plate || !pv.vin ? `<div class="muted" style="font-size:13px">This van is missing its ${!pv.plate && !pv.vin ? "plate and VIN" : !pv.plate ? "plate" : "VIN"}. Add it once and it's saved with the van.</div><div class="grid">${!pv.plate ? `<label class="f">Plate *<input type="text" data-nv="plate" value="${esc(d.vehicle.plate || "")}"></label>` : ""}${!pv.vin ? `<label class="f">VIN *<input type="text" data-nv="vin" maxlength="17" value="${esc(d.vehicle.vin || "")}"></label>` : ""}</div>` : ""}` :
             d._vanNew ? `<div class="vanpick"><div><b>New van</b><div class="muted" style="font-size:13px">Saved under this fleet.</div></div><button class="btn small" id="iVanChange">Pick existing van</button></div>
-              <div class="grid g3"><label class="f">Unit #<input type="text" data-nv="unit" value="${esc(d.vehicle.unit || "")}"></label><label class="f">Plate *<input type="text" data-nv="plate" value="${esc(d.vehicle.plate || "")}"></label><label class="f">VIN *<input type="text" data-nv="vin" maxlength="17" value="${esc(d.vehicle.vin || "")}"></label></div>` :
-            `<label class="f">Van<input type="search" id="iVanQ" value="${esc(d._vq || "")}" placeholder="Search unit #, plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="iVanList"></div>`}`;
+              <div class="grid g3"><label class="f">Plate *<input type="text" data-nv="plate" value="${esc(d.vehicle.plate || "")}"></label><label class="f">VIN *<input type="text" data-nv="vin" maxlength="17" value="${esc(d.vehicle.vin || "")}"></label></div>` :
+            `<label class="f">Van<input type="search" id="iVanQ" value="${esc(d._vq || "")}" placeholder="Search plate or VIN (${vansOf().length} van${vansOf().length === 1 ? "" : "s"})" autocomplete="off"></label><div class="vanlist" id="iVanList"></div>`}`;
         $("#iFleet", root).onchange = e => { d.fleetId = e.target.value; d.vehicleId = ""; d._vanNew = false; d._vq = ""; d.vehicle = { odometer: d.vehicle.odometer || "" };
           const f = byId("fleets", d.fleetId); d.billTo = f ? { name: f.name || "", contact: f.contact || "", phone: f.phone || "", email: f.email || "", address: f.address || "" } : { name: "" }; if (f) d.terms = f.terms || S.shop.fleetTerms || d.terms;
           fillBV(); drawWho(); if (d.fleetId === "__new") $("#iNewFleet", root)?.focus(); else $("#iVanQ", root)?.focus(); };
@@ -1113,7 +1119,7 @@ function openInvoice(id, fresh) {
             + (!q && list.length > 8 ? `<div class="muted" style="font-size:13px;padding:4px 2px">Type to search all ${list.length} vans</div>` : "")
             + `<button type="button" class="vanrow add" id="iVanNew">+ Add new van${q ? ` "${esc(d._vq.trim())}"` : ""}</button>`;
           $$("[data-vid]", box).forEach(b => b.onclick = () => { const v = byId("vehicles", b.dataset.vid); d.vehicleId = v.id; d._vq = ""; d.vehicle = { odometer: d.vehicle.odometer || "", unit: v.unit || "", year: v.year || "", make: v.make || "", model: v.model || "", plate: v.plate || "", vin: v.vin || "" }; fillBV(); drawWho(); });
-          $("#iVanNew", box).onclick = () => { const t = (d._vq || "").trim(); d._vanNew = true; d.vehicleId = ""; d.vehicle = { odometer: d.vehicle.odometer || "" }; if (t) { if (/^\d{1,5}$/.test(t)) d.vehicle.unit = t; else if (t.length >= 11) d.vehicle.vin = t.toUpperCase(); else d.vehicle.plate = t.toUpperCase(); } d._vq = ""; fillBV(); drawWho(); $("[data-nv=unit]", root)?.focus(); };
+          $("#iVanNew", box).onclick = () => { const t = (d._vq || "").trim(); d._vanNew = true; d.vehicleId = ""; d.vehicle = { odometer: d.vehicle.odometer || "" }; if (t) { if (t.length >= 11) d.vehicle.vin = t.toUpperCase(); else d.vehicle.plate = t.toUpperCase(); } d._vq = ""; fillBV(); drawWho(); $("[data-nv=unit]", root)?.focus(); };
         };
         if ($("#iVanQ", root)) { $("#iVanQ", root).oninput = e => { d._vq = e.target.value; drawVans(); }; drawVans(); }
       };
@@ -1122,7 +1128,6 @@ function openInvoice(id, fresh) {
         d.fleetId = ""; d.vehicleId = ""; d._vanNew = false; d.billTo = { name: "" }; d.vehicle = {}; d.terms = d.kind === "fleet" ? (S.shop.fleetTerms || "Net 30") : "Due on pickup"; fillBV(); drawWho(); });
       $("#iDate", root).oninput = e => d.date = e.target.value;
       $("#iTerms", root).oninput = e => d.terms = e.target.value;
-      $("#iPO", root).oninput = e => d.po = e.target.value;
       $("#iNotes", root).oninput = e => d.notes = e.target.value;
       const show = () => {
         const s = invState(d);
@@ -1242,7 +1247,7 @@ async function savePDF(blob, filename) {
 }
 // PDF maker loads after the app is on screen, so opening the app stays fast.
 function loadPDFLibs() { if (loadPDFLibs.p) return loadPDFLibs.p; const add = src => new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-  return loadPDFLibs.p = add("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js").then(() => add("jspdf.plugin.autotable.min.js")).catch(() => { loadPDFLibs.p = null; }); }
+  return loadPDFLibs.p = add("jspdf.umd.min.js").then(() => add("jspdf.plugin.autotable.min.js")).catch(() => { loadPDFLibs.p = null; }); }
 (window.requestIdleCallback || (f => setTimeout(f, 1500)))(() => loadPDFLibs());
 function pdfDoc() { if (!window.jspdf || !window.jspdf.jsPDF.API.autoTable) { loadPDFLibs(); toast("Getting the PDF maker ready. Tap again in a moment."); return null; } return new window.jspdf.jsPDF({ unit: "pt", format: "letter" }); }
 function pdfHeader(doc, title, rightLines) {
@@ -1411,8 +1416,8 @@ function openFleet(id) {
             <div class="r">${pill(s.status)}<b>${money(s.bal)}</b></div></div>`; }).join("")}</div>
           <div class="row"><button class="btn good" id="fPay" ${sel.size ? "" : "disabled"}>Mark ${sel.size || ""} paid${sel.size ? " · " + money(selTotal) : ""}</button><button class="btn" id="fStmt">Statement PDF</button></div>` : `<div class="muted">Nothing owing.</div>`}</div>
         <div class="box"><h3>Vans <span class="muted" style="font-size:14px;font-family:var(--f-body);font-weight:400">${vans.length}</span></h3>
-          ${vans.length ? `<div class="tablewrap"><table><thead><tr><th>Unit</th><th>Vehicle</th><th>Plate</th><th>VIN</th><th></th></tr></thead><tbody>${vans.map(v => `<tr><td>${esc(v.unit)}</td><td>${esc([v.year, v.make, v.model].filter(Boolean).join(" "))}</td><td>${esc(v.plate)}</td><td style="font-size:12.5px">${esc(v.vin)}</td><td class="n"><button class="btn small" data-ev="${esc(v.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>` : ""}
-          <details class="more" ${vans.length ? "" : "open"}><summary>+ Add a van</summary><div class="grid g3" id="vanForm"><label class="f">Unit #<input type="text" data-nv="unit"></label><label class="f">Year<input type="text" inputmode="numeric" data-nv="year"></label><label class="f">Make<input type="text" data-nv="make"></label><label class="f">Model<input type="text" data-nv="model"></label><label class="f">Plate *<input type="text" data-nv="plate" autocapitalize="characters"></label><label class="f">VIN *<input type="text" data-nv="vin" maxlength="17" autocapitalize="characters"></label></div><div class="row"><button class="btn" id="vAdd">Save van</button></div></details>
+          ${vans.length ? `<div class="tablewrap"><table><thead><tr><th>Vehicle</th><th>Plate</th><th>VIN</th><th></th></tr></thead><tbody>${vans.map(v => `<tr><td>${esc([v.year, v.make, v.model].filter(Boolean).join(" "))}</td><td>${esc(v.plate)}</td><td style="font-size:12.5px">${esc(v.vin)}</td><td class="n"><button class="btn small" data-ev="${esc(v.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>` : ""}
+          <details class="more" ${vans.length ? "" : "open"}><summary>+ Add a van</summary><div class="grid g3" id="vanForm"><label class="f">Year<input type="text" inputmode="numeric" data-nv="year"></label><label class="f">Make<input type="text" data-nv="make"></label><label class="f">Model<input type="text" data-nv="model"></label><label class="f">Plate *<input type="text" data-nv="plate" autocapitalize="characters"></label><label class="f">VIN *<input type="text" data-nv="vin" maxlength="17" autocapitalize="characters"></label></div><div class="row"><button class="btn" id="vAdd">Save van</button></div></details>
           <div class="row"><button class="btn" id="fNewWO">+ Work order for this fleet</button></div></div>
         ${paid.length ? `<div class="box"><h3>Recently paid</h3><div class="list">${paid.map(i => { const s = invState(i), lp = (i.payments || []).slice(-1)[0]; return `<button class="card" data-oi="${esc(i.id)}"><div class="main"><div class="t"><span class="id">INV-${esc(i.number)}</span>${esc(vehLabel(i.vehicle))}</div><div class="s">Paid ${esc(shortDate(lp?.date))} · ${esc(lp?.method || "")}${lp?.ref ? " · " + esc(lp.ref) : ""}</div></div><div class="r">${pill("paid")}<b>${money(s.total)}</b></div></button>`; }).join("")}</div></div>` : ""}`;
       $$("[data-sel]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.sel) : sel.delete(c.dataset.sel); sheet.refresh(); });
@@ -1430,7 +1435,7 @@ function openVan(id, fleetId) {
   const v = clone(byId("vehicles", id));
   const f = (k, l) => `<label class="f">${l}<input type="text" data-k="${k}" value="${esc(v[k] || "")}"></label>`;
   openSheet({
-    title: "Edit van", body: `<div class="box"><div class="grid g3">${f("unit", "Unit #")}${f("year", "Year")}${f("make", "Make")}${f("model", "Model")}${f("plate", "Plate *")}${f("vin", "VIN *")}</div></div>`,
+    title: "Edit van", body: `<div class="box"><div class="grid g3">${f("year", "Year")}${f("make", "Make")}${f("model", "Model")}${f("plate", "Plate *")}${f("vin", "VIN *")}</div></div>`,
     foot: `<div class="left"><button class="btn danger" id="vDel">Delete van</button></div><button class="btn" id="vBack">Back</button><button class="btn primary" id="vSave">Save</button>`,
     bind(root) {
       $$("[data-k]", root).forEach(i => i.oninput = () => v[i.dataset.k] = i.value.trim());
@@ -1879,7 +1884,31 @@ boot();
 })();
 </script>
 
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(r => { document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {}));
+<div id="instBar" hidden><img src="icon-192.png" alt=""><div class="t"><b>Install Alpha Auto</b><span id="instTxt">Opens full screen from your home screen, like a normal app.</span></div><button type="button" id="instGo">Install</button><button type="button" id="instX" aria-label="Not now">✕</button></div>
+<style>#instBar{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:10000;display:flex;align-items:center;gap:10px;background:#161b22;color:#fff;border-radius:14px;padding:10px 10px 10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:520px;margin:0 auto}#instBar[hidden]{display:none}#instBar img{width:44px;height:44px;border-radius:10px;flex:none}#instBar .t{flex:1;min-width:0;display:flex;flex-direction:column;font-size:13px;line-height:1.3}#instBar .t b{font-size:15px}#instBar .t span{opacity:.8}#instGo{background:#e1242a;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer;flex:none}#instX{background:none;border:0;color:#fff;opacity:.7;font-size:18px;padding:6px;cursor:pointer;flex:none}</style>
+<script>
+(() => {
+  const bar = document.getElementById("instBar"); if (!bar) return;
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let later = 0; try { later = +localStorage.getItem("instLater") || 0; } catch (e) {}
+  if (standalone || Date.now() < later) return;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let ev = null;
+  const show = () => { bar.hidden = false; };
+  document.getElementById("instX").onclick = () => { bar.hidden = true; try { localStorage.setItem("instLater", Date.now() + 7 * 864e5); } catch (e) {} };
+  document.getElementById("instGo").onclick = async () => {
+    if (ev) { ev.prompt(); try { await ev.userChoice; } catch (e) {} ev = null; bar.hidden = true; return; }
+    document.getElementById("instTxt").innerHTML = ios ? "In Safari, tap the <b>Share</b> button (square with arrow), then <b>Add to Home Screen</b>." : "Open the browser menu (⋮) and tap <b>Install app</b> or <b>Add to Home screen</b>.";
+    document.getElementById("instGo").hidden = true;
+  };
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); ev = e; show(); });
+  addEventListener("appinstalled", () => { bar.hidden = true; });
+  if (ios) setTimeout(show, 1500);
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) { let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had) { had = true; return; } const go = () => { if (!document.getElementById("sheetRoot").innerHTML.trim()) location.reload(); else setTimeout(go, 5000); }; go(); }); }
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(r => { document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {}));
 // When the app is opened again, quietly check whether a newer version is live and reload to it
 (() => { let mine = null; const sig = t => (t.match(/<meta name="build" content="([^"]+)"/) || [])[1] || String(t.length);
   const check = () => fetch(location.pathname, { cache: "no-store" }).then(r => r.text()).then(t => { const v = sig(t); if (mine === null) mine = v; else if (v !== mine && !document.querySelector(".sheet")) location.reload(); }).catch(() => {});

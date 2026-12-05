@@ -17,7 +17,10 @@
     const { data } = await sb.auth.getSession();
     session = data.session;
     if (!session) session = await loginScreen();
-    staff = await loadStaff();
+    const sk = "gs_staff_" + session.user.id;
+    try { staff = JSON.parse(localStorage.getItem(sk) || "null"); } catch (e) { staff = null; }
+    if (staff) loadStaff().then(s => { if (s) { try { localStorage.setItem(sk, JSON.stringify(s)); } catch (e) {} } else if (navigator.onLine) { try { localStorage.removeItem(sk); } catch (e) {} location.reload(); } });
+    else { staff = await loadStaff(); if (staff) try { localStorage.setItem(sk, JSON.stringify(staff)); } catch (e) {} }
     if (!staff) { showMsg("No access yet", "You're signed in as " + session.user.email + ", but this login hasn't been added to the shop's staff list. Ask the owner to add you (see README, step 4).", true); throw new Error("not staff"); }
     addSignOut();
     return session;
@@ -61,7 +64,7 @@
     const run = () => {
       const b = document.createElement("button");
       b.id = "signOutBtn"; b.type = "button"; b.textContent = "Sign out (" + (staff.name || session.user.email) + ")";
-      b.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+      b.onclick = async () => { clearLocal(); await sb.auth.signOut(); location.reload(); };
       const host = document.getElementById("view");
       const place = () => { if (location.hash === "#shop-settings" && !document.getElementById("signOutBtn")) host.appendChild(b); };
       new MutationObserver(place).observe(host, { childList: true });
@@ -75,10 +78,11 @@
       const w = document.createElement("div"); w.id = "loginWrap";
       w.innerHTML = `<div id="loginForm"><h1>${esc(title)}</h1><p>${esc(text)}</p>${withSignOut ? '<button type="button" id="lgOut">Sign out</button>' : ""}</div>`;
       document.body.appendChild(w);
-      const o = w.querySelector("#lgOut"); if (o) o.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+      const o = w.querySelector("#lgOut"); if (o) o.onclick = async () => { clearLocal(); await sb.auth.signOut(); location.reload(); };
     };
     document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", run) : run();
   }
+  function clearLocal() { try { Object.keys(localStorage).filter(k => /^gs_(staff|snap)_/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
   function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   const newKey = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : Date.now().toString(36) + Math.random().toString(36).slice(2)).slice(0, 20);
 
@@ -88,13 +92,26 @@
   const docListeners = {};     // "col/id" -> Set(fn)
   let loadedAll = null;
 
-  async function loadAll() {
-    const page = 1000;
-    for (let from = 0; ; from += page) {
-      const { data, error } = await sb.from("docs").select("col,id,data").order("col").order("id").range(from, from + page - 1);
+  const snapKey = () => "gs_snap_" + (session && session.user.id);
+  let snapT = null;
+  function saveSnap() { clearTimeout(snapT); snapT = setTimeout(() => { try { const o = {}; for (const c in cache) o[c] = [...cache[c]]; const t = JSON.stringify(o); if (t.length < 4e6) localStorage.setItem(snapKey(), t); else localStorage.removeItem(snapKey()); } catch (e) {} }, 1500); }
+  async function fetchAll() {
+    const fresh = {};
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from("docs").select("col,id,data").order("col").order("id").range(from, from + 999);
       if (error) throw error;
-      for (const r of data) (cache[r.col] ||= new Map()).set(r.id, r.data);
-      if (data.length < page) break;
+      for (const r of data) (fresh[r.col] ||= new Map()).set(r.id, r.data);
+      if (data.length < 1000) break;
+    }
+    return fresh;
+  }
+  async function loadAll() {
+    let snap = null; try { snap = JSON.parse(localStorage.getItem(snapKey()) || "null"); } catch (e) {}
+    if (snap) {
+      for (const c in snap) cache[c] = new Map(snap[c]);
+      fetchAll().then(fresh => { for (const col of new Set([...Object.keys(cache), ...Object.keys(fresh)])) { cache[col] = fresh[col] || new Map(); emit(col); } saveSnap(); }).catch(() => {});
+    } else {
+      const fresh = await fetchAll(); for (const c in fresh) cache[c] = fresh[c]; saveSnap();
     }
     sb.channel("docs-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "docs" }, p => {
@@ -111,18 +128,13 @@
     if (firstSub) { firstSub = false; return; }
     clearTimeout(resyncT);
     resyncT = setTimeout(async () => {
-      const fresh = {};
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await sb.from("docs").select("col,id,data").order("col").order("id").range(from, from + 999);
-        if (error) return;
-        for (const r of data) (fresh[r.col] ||= new Map()).set(r.id, r.data);
-        if (data.length < 1000) break;
-      }
+      let fresh; try { fresh = await fetchAll(); } catch (e) { return; }
       for (const col of new Set([...Object.keys(cache), ...Object.keys(fresh)])) { cache[col] = fresh[col] || new Map(); emit(col); }
     }, 300);
   }
 
   function emit(col, id) {
+    saveSnap();
     (colListeners[col] || []).forEach(fn => fn());
     if (id !== undefined) (docListeners[col + "/" + id] || []).forEach(fn => fn());
     else Object.keys(docListeners).filter(k => k.startsWith(col + "/")).forEach(k => docListeners[k].forEach(fn => fn()));
