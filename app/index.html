@@ -203,6 +203,7 @@ nav.tabs a.navhide{display:none}.seg.moneyseg{display:flex;margin-bottom:12px}.m
 .loosebox{margin-top:12px;padding:10px;border-radius:10px;background:var(--warn-soft)}
 .supacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .supchips button{font-size:15px;padding:10px 14px}
+.addbig{width:100%;padding:16px;font-size:17px;margin-bottom:12px}
 .vanpick{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0 10px}
 .vanlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
 .vanrow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font:inherit;color:inherit}
@@ -516,13 +517,12 @@ VIEWS.fleets = {
 VIEWS.suppliers = {
   mount: () => `
     <div class="seg moneyseg" role="group" aria-label="Money"><a href="#register" ${R === "register" ? 'aria-current="page"' : ""}>Cash in &amp; out</a><a href="#suppliers" ${R === "suppliers" ? 'aria-current="page"' : ""}>Supplier bills</a></div>
-    <div class="supacts"><button class="big" id="newSI">${IC.inv}<b>Supplier invoice</b><small>Take a picture, mark how paid</small></button><button class="big out" id="newSICash">${IC.out}<b>Cash, no invoice</b><small>Type what it was and the amount</small></button></div>
+    <button class="btn primary addbig" id="newSI">+ Add supplier bill</button>
     <div class="box" id="supUnpaidBox"><h3>Not paid yet <span class="money" id="supUnpaidTot"></span></h3><div class="list" id="supUnpaid"></div></div>
-    <div class="stats" id="supStats"></div>
-    <div class="toolbar"><h2 class="grow" style="font-size:22px">Supplier bills by day</h2><button class="btn" id="manageSup">Suppliers</button></div>
+    <h2 style="font-size:20px;margin:14px 0 8px">Recent bills</h2>
     <div class="list" id="supDays"></div>
-    <div class="section"><h2>What we owe each supplier</h2><div class="tablewrap" id="supOwe"></div></div>`,
-  bind() { $("#newSI").onclick = () => openSI(null); $("#newSICash").onclick = () => openSI(null, null, { noInv: true }); $("#manageSup").onclick = () => openSuppliers(); },
+    <details class="box fold" style="margin-top:12px"><summary><h3>Totals and supplier list</h3></summary><div class="stats" id="supStats"></div><div class="tablewrap" id="supOwe"></div><div class="row"><button class="btn" id="manageSup">Edit supplier list</button></div></details>`,
+  bind() { $("#newSI").onclick = () => openSI(null); $("#manageSup").onclick = () => openSuppliers(); },
   update() {
     const all = S.supplierInvoices;
     const owed = r2(all.filter(x => !x.paid).reduce((s, x) => s + siOwed(x), 0));
@@ -540,8 +540,7 @@ VIEWS.suppliers = {
     for (const x of all) (days[x.date || "No date"] ||= []).push(x);
     const keys = Object.keys(days).sort().reverse();
     if (!keys.length) {
-      $("#supDays").innerHTML = `<div class="empty"><h3>No supplier invoices yet</h3>Each day gets its own folder. Add the invoices that came in, attach a photo or PDF, link them to the work order, and mark how they were paid.<br><button class="btn primary" data-act="nsi">+ Add supplier invoice</button></div>`;
-      $("[data-act=nsi]").onclick = () => openSI(null);
+      $("#supDays").innerHTML = `<div class="muted">No bills yet. Tap + Add supplier bill when a supplier brings one.</div>`;
     } else {
       $("#supDays").innerHTML = keys.map((k, idx) => {
         const items = days[k].sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || ""));
@@ -1456,35 +1455,35 @@ function openSI(id, woId, opts) {
   d.items ||= []; d.attachments ||= [];
   const woOpts = () => `<option value="">Not linked</option>` + S.workorders.slice().sort((a, b) => (a.status === "done") - (b.status === "done") || b.number - a.number).slice(0, 200).map(w => `<option value="${esc(w.id)}" ${w.id === d.workOrderId ? "selected" : ""}>WO-${esc(w.number)} · ${esc(vehLabel(w.vehicle))} · ${esc(woWho(w))}${w.status === "done" ? " (done)" : ""}</option>`).join("");
   if (!existing && opts?.noInv) { d.noInv = true; }
-  const PAIDBY = ["Not paid yet", ...PAY_METHODS.filter(m => m !== "Bank transfer")];
+  const PAIDBY = ["Not paid yet", "Cash", "Debit", "Credit card", "E-transfer", "Cheque"];
   const curPay = existing ? (d.paid ? (d.method || "Cash") : "Not paid yet") : (d.noInv ? "Cash" : "");
   const topSup = Object.entries(S.supplierInvoices.reduce((m, x) => (m[x.supplierName] = (m[x.supplierName] || 0) + 1, m), {})).filter(x => x[0]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   const supChips = [...new Set([...topSup, ...S.suppliers.map(x => x.name).sort((a, b) => a.localeCompare(b))])].filter(Boolean);
   const body = `
-    <div class="seg" role="group" style="display:flex;margin-bottom:12px"><button data-sk="inv" aria-pressed="${!d.noInv}" style="flex:1">Supplier gave an invoice</button><button data-sk="none" aria-pressed="${!!d.noInv}" style="flex:1">No invoice (cash)</button></div>
-    <div class="box"><h3>1. Tap the supplier</h3>
-      ${supChips.length ? `<div class="methods supchips">${supChips.map(n => `<button type="button" data-sup="${esc(n)}" aria-pressed="${n === d.supplierName}">${esc(n)}</button>`).join("")}<button type="button" id="sSupNew" aria-pressed="false">+ New supplier</button></div>` : `<div class="muted" style="font-size:13px">Type the supplier's name once. After that it's a button here.</div>`}
+    <div class="box"><h3>Supplier</h3>
+      ${supChips.length ? `<div class="methods supchips">${supChips.map(n => `<button type="button" data-sup="${esc(n)}" aria-pressed="${n === d.supplierName}">${esc(n)}</button>`).join("")}<button type="button" id="sSupNew" aria-pressed="false">+ New</button></div>` : ""}
       <input type="text" id="sName" list="supList" value="${esc(d.supplierName)}" placeholder="Supplier name" ${supChips.length && (!d.supplierName || supChips.includes(d.supplierName)) ? "hidden" : ""} style="margin-top:6px">
       <datalist id="supList">${S.suppliers.map(s => `<option value="${esc(s.name)}">`).join("")}</datalist></div>
-    <div class="box" id="sPicBox" ${d.noInv ? "hidden" : ""}><h3>2. Picture of the invoice</h3><div class="att" id="sAtt"></div>
-      <div class="row" id="sFileRow"><label class="btn primary" for="sCam" id="sCamLbl">Take picture</label><input type="file" id="sCam" accept="image/*" capture="environment" hidden>
-        <label class="btn" for="sFile" id="sFileLbl">Upload photo or PDF</label><input type="file" id="sFile" accept="image/*,application/pdf" multiple hidden></div></div>
-    <div class="box"><h3 id="sAmtH">${d.noInv ? "2. What was it for and how much" : "3. Total on the invoice"}</h3>
-      <label class="f" id="sForRow" ${d.noInv ? "" : "hidden"}>What was it for<input type="text" id="sFor" value="${esc(d.noInv ? d.notes || "" : "")}" placeholder="e.g. 2 tires, brake cleaner"></label>
-      <label class="f">${d.noInv ? "Amount paid" : "Total (with HST)"}<input type="number" inputmode="decimal" step="0.01" id="sTot" class="bigamt" value="${d.total === "" ? "" : esc(Math.abs(num(d.total)))}" placeholder="0.00"></label>
-      <div class="muted" id="sHstHint" style="font-size:13px"></div></div>
-    <div class="box"><h3 id="sPayH">${d.noInv ? "3" : "4"}. How was it paid?</h3>${chipsHTML("sPM", PAIDBY, curPay)}
+    <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="sTot" class="bigamt" value="${d.total === "" ? "" : esc(Math.abs(num(d.total)))}" placeholder="0.00">
+      <div class="muted" id="sHstHint" style="font-size:13px"></div>
+      <label class="check"><input type="checkbox" id="sNoInv" ${d.noInv ? "checked" : ""}> No invoice from the supplier (paid cash, no HST)</label></div>
+    <div class="box"><h3>Paid?</h3>${chipsHTML("sPM", PAIDBY, curPay)}
       ${(d.parts || []).filter(p => !p.final).length ? `<div class="muted" style="font-size:13px">Paid so far: ${d.parts.filter(p => !p.final).map(p => `${money(p.amount)} on ${esc(shortDate(p.date))} (${esc(p.method || "")})`).join(", ")}</div>` : ""}</div>
-    <div class="box"><h3>For a job? <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">optional</span></h3><select id="sWO">${woOpts()}</select></div>
+    <div class="box"><h3>Picture <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">optional</span></h3><div class="att" id="sAtt"></div>
+      <div class="row" id="sFileRow"><label class="btn primary" for="sCam" id="sCamLbl">Take picture</label><input type="file" id="sCam" accept="image/*" capture="environment" hidden>
+        <label class="btn" for="sFile" id="sFileLbl">Upload</label><input type="file" id="sFile" accept="image/*,application/pdf" multiple hidden></div></div>
+    <details class="box fold" ${d.workOrderId || (d.noInv && d.notes) ? "open" : ""}><summary><h3>What for / which job <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">optional</span></h3></summary>
+      <label class="f">What was it for<input type="text" id="sFor" value="${esc(d.noInv ? String(d.notes || "").split("\n")[0] : "")}" placeholder="e.g. 2 tires, brake cleaner"></label>
+      <label class="f">For a job<select id="sWO">${woOpts()}</select></label></details>
     <details class="box fold"><summary><h3>More details</h3></summary>
-      <div class="grid"><label class="f" id="sNoRow" ${d.noInv ? "hidden" : ""}>Supplier invoice #<input type="text" id="sNo" value="${esc(d.invoiceNo)}"></label>
+      <div class="grid"><label class="f">Supplier invoice #<input type="text" id="sNo" value="${esc(d.invoiceNo)}"></label>
       <label class="f">Date<input type="date" id="sDate" value="${esc(d.date)}"></label>
       <label class="f">Reference (cheque #, card)<input type="text" id="sRef" value="${esc(d.ref || "")}"></label></div>
       <div class="grid g3"><label class="f">Subtotal (before HST)<input type="number" inputmode="decimal" step="0.01" id="sSub" value="${d.subtotal === "" ? "" : esc(Math.abs(num(d.subtotal)))}"></label>
       <label class="f">HST<input type="number" inputmode="decimal" step="0.01" id="sHst" value="${d.hst === "" ? "" : esc(Math.abs(num(d.hst)))}"></label></div>
       <label class="check"><input type="checkbox" id="sCredit" ${d.credit ? "checked" : ""}> This is a credit note / parts return (money the supplier owes back)</label>
-      <details class="more" ${d.items.length ? "open" : ""}><summary>List the parts (optional, lets you add them to the job in one tap)</summary><div id="sItems"></div><div class="row"><button class="btn small" id="sAddItem">+ Part line</button></div></details>
-      <label class="f">Notes<textarea id="sNotes" rows="2">${esc(d.noInv ? "" : d.notes || "")}</textarea></label></details>`;
+      <details class="more" ${d.items.length ? "open" : ""}><summary>List the parts (lets you add them to the job in one tap)</summary><div id="sItems"></div><div class="row"><button class="btn small" id="sAddItem">+ Part line</button></div></details>
+      <label class="f">Notes<textarea id="sNotes" rows="2">${esc(d.noInv ? String(d.notes || "").split("\n").slice(1).join("\n") : d.notes || "")}</textarea></label></details>`;
   const foot = `<div class="left">${existing ? `<button class="btn danger" id="sDel">Void</button>` : ""}</div><button class="btn" id="sClose">Close</button><button class="btn primary" id="sSave">Save</button>`;
   openSheet({
     title: existing ? `${esc(d.supplierName)}${d.invoiceNo ? " #" + esc(d.invoiceNo) : ""}` : "Supplier bill", body, foot,
@@ -1505,9 +1504,7 @@ function openSI(id, woId, opts) {
       const getPM = bindChips(root, "sPM");
       $$("[data-sup]", root).forEach(b => b.onclick = () => { $("#sName", root).value = b.dataset.sup; $("#sName", root).hidden = true; $$("[data-sup], #sSupNew", root).forEach(x => x.setAttribute("aria-pressed", x === b)); });
       if ($("#sSupNew", root)) $("#sSupNew", root).onclick = () => { $$("[data-sup]", root).forEach(x => x.setAttribute("aria-pressed", "false")); $("#sSupNew", root).setAttribute("aria-pressed", "true"); const i = $("#sName", root); i.value = ""; i.hidden = false; i.focus(); };
-      $$("[data-sk]", root).forEach(b => b.onclick = () => { d.noInv = b.dataset.sk === "none"; $$("[data-sk]", root).forEach(x => x.setAttribute("aria-pressed", x === b));
-        $("#sPicBox", root).hidden = d.noInv; $("#sForRow", root).hidden = !d.noInv; $("#sNoRow", root).hidden = d.noInv; $("#sAmtH", root).textContent = d.noInv ? "2. What was it for and how much" : "3. Total on the invoice"; $("#sPayH", root).textContent = (d.noInv ? "3" : "4") + ". How was it paid?";
-        if (d.noInv && !getPM()) $('#sPM [data-m="Cash"]', root).click(); fromTot(); });
+      $("#sNoInv", root).onchange = e => { d.noInv = e.target.checked; if (d.noInv && !getPM()) $('#sPM [data-m="Cash"]', root).click(); if (d.noInv) $("#sFor", root).closest("details").open = true; fromTot(); };
       const drawAtt = () => { $("#sAtt", root).innerHTML = d.attachments.length ? d.attachments.map((a, k) => `<a href="/_blob/${encodeURIComponent(a.id)}" target="_blank" rel="noopener">${(a.type || "").startsWith("image/") ? `<img src="/_blob/${encodeURIComponent(a.id)}" alt="">` : "📄"}<span>${esc(a.name || "file")}</span></a><button class="btn small" data-rma="${k}">Remove</button>`).join("") : `<span class="muted">No copy attached.</span>`; $$("[data-rma]", root).forEach(b => b.onclick = () => { d.attachments.splice(+b.dataset.rma, 1); drawAtt(); }); };
       drawAtt();
       if (!assets) { $("#sFileRow", root).innerHTML = `<span class="muted" style="font-size:13px">Pictures can't be added right now. Check the internet connection.</span>`; }
@@ -1536,8 +1533,8 @@ function openSI(id, woId, opts) {
         if ((d.parts || []).length) { d.parts = d.parts.filter(p => !p.final); if (d.paid) { const rest = r2(num($("#sTot", root).value) - siPaidSoFar({ parts: d.parts })); if (rest > 0.004) d.parts.push({ date: d.paidDate, method: pm, ref: $("#sRef", root).value.trim(), amount: rest, final: true, at: d.paidAt, by: ME }); } }
         const dup = S.supplierInvoices.find(x => x.id !== d.id && d.invoiceNo && x.invoiceNo === $("#sNo", root).value.trim() && (x.supplierName || "").toLowerCase() === $("#sName", root).value.trim().toLowerCase());
         if (dup && !d._dupOk) { d._dupOk = true; d.paid = wasPaid; toast(`Invoice #${dup.invoiceNo} from ${dup.supplierName} is already saved (${shortDate(dup.date)}). Tap Save again to keep both.`); return; }
-        delete d._dupOk; d.method = d.paid ? pm : "On account"; d.ref = $("#sRef", root).value.trim(); d.notes = d.noInv ? [$("#sFor", root).value.trim(), $("#sNotes", root).value.trim()].filter(Boolean).join("\n") : $("#sNotes", root).value;
-        if (d.noInv && !$("#sFor", root).value.trim()) { toast("Say what it was for"); $("#sFor", root).focus(); return; }
+        delete d._dupOk; d.method = d.paid ? pm : "On account"; d.ref = $("#sRef", root).value.trim(); d.notes = d.noInv ? [$("#sFor", root).value.trim(), $("#sNotes", root).value.trim()].filter(Boolean).join("\n") : [$("#sFor", root).value.trim() ? "For: " + $("#sFor", root).value.trim() : "", $("#sNotes", root).value.trim()].filter(Boolean).join("\n");
+        if (d.noInv && !$("#sFor", root).value.trim()) { toast("Say what it was for"); const f = $("#sFor", root); f.closest("details").open = true; f.focus(); return; }
         d.items = d.items.filter(it => (it.desc || "").trim() || (it.partNo || "").trim() || num(it.cost)).map(it => ({ ...it, qty: num(it.qty) || 1, cost: num(it.cost) }));
         if (!d.supplierName) { toast("Tap the supplier, or + New supplier"); return; }
         if (!d.total) { toast("Enter the amount"); return; }
