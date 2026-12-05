@@ -1181,40 +1181,77 @@ const longDate = s => { if (!s) return ""; const [y, m, d] = s.split("-").map(Nu
 function dueDate(inv) { const m = String(inv.terms || "").match(/(\d+)/); if (!m || !inv.date) return inv.date || ""; const [y, mo, d] = inv.date.split("-").map(Number); const t = new Date(y, mo - 1, d + Number(m[1])); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); }
 function invoicePDF(inv) {
   const doc = pdfDoc(); if (!doc) return null;
-  const W = 612, R = 584, L = 28; const s = invState(inv); const sh = S.shop;
-  // header: logo left, title + shop right
-  let lh = 0;
-  if (sh.logo && sh.logoW && sh.logoH) { try { const w = Math.min(190, 53 * sh.logoW / sh.logoH), h = w * sh.logoH / sh.logoW; doc.addImage(sh.logo, sh.logo.startsWith("data:image/png") ? "PNG" : "JPEG", L, 24, w, h, "logo", "FAST"); lh = h; } catch (e) { } }
-  if (!lh) { doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(...RED); doc.text(sh.name || "", L, 55); }
-  doc.setTextColor(...INK); doc.setFont("helvetica", "normal"); doc.setFontSize(26); doc.text("INVOICE", R, 52, { align: "right" });
-  doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); let y = 76; doc.text(String(sh.name || "").toUpperCase(), R, y, { align: "right" }); doc.setFont("helvetica", "normal"); y += 12;
-  String(sh.address || "").split("\n").filter(x => x.trim()).forEach(l => { doc.text(l.trim(), R, y, { align: "right" }); y += 12; });
-  y += 8; [sh.phone, sh.email, sh.hstNumber ? "HST # " + sh.hstNumber : ""].filter(Boolean).forEach(l => { doc.text(l, R, y, { align: "right" }); y += 12; });
-  y = Math.max(y, 24 + lh + 10); doc.setDrawColor(220); doc.setLineWidth(.75); doc.line(0, y + 4, W, y + 4); y += 26;
-  // right meta
-  const meta = [["Invoice Number:", inv.number], ["Invoice Date:", longDate(inv.date)], ["Payment Due:", longDate(dueDate(inv))], ...(inv.po ? [["P.O. #:", inv.po]] : []), ["Amount Due (CAD):", money(s.bal), 1]];
-  let ry = y; meta.forEach(([k, v, box]) => { if (box) { doc.setFillColor(240, 240, 240); doc.rect(366, ry - 10, 218, 15, "F"); } doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.text(k, 470, ry, { align: "right" }); doc.setFont("helvetica", box ? "bold" : "normal"); doc.text(String(v ?? ""), 478, ry); ry += 16; });
-  // bill to
-  const bt = inv.billTo || {}; doc.setFontSize(9.5); doc.setTextColor(...GREY); doc.text("BILL TO", L, y); doc.setTextColor(...INK);
-  let by = y + 13; [bt.name, bt.contact ? "Attn: " + bt.contact : "", ...String(bt.address || "").split("\n").filter(x => x.trim()), "", bt.phone, bt.email].forEach((l, k) => { if (l === "") { by += 6; return; } if (!l) return; doc.setFont("helvetica", k ? "normal" : "bold"); doc.text(String(l), L, by); by += 12; });
-  y = Math.max(by, ry) + 14;
-  // items
-  const items = (inv.lines || []).map(l => ({ n: l.desc || "", q: num(l.qty) || 1, p: num(l.price) }));
-  doc.autoTable({ startY: y, head: [["Items", "Quantity", "Price", "Amount"]], body: items.map(it => [it.n, String(it.q), money(it.p), money(it.q * it.p)]), theme: "plain", margin: { left: L, right: L, top: 40 },
-    styles: { fontSize: 9.5, cellPadding: { top: 8, bottom: 8, left: 8, right: 8 }, textColor: INK }, headStyles: { fillColor: RED, textColor: 255, fontStyle: "bold" },
-    columnStyles: { 0: { cellWidth: 270, fontStyle: "bold" }, 1: { halign: "center" }, 2: { halign: "right" }, 3: { halign: "right" } },
-    didParseCell: d => { if (d.section === "head" && d.column.index > 0) d.cell.styles.halign = d.column.index === 1 ? "center" : "right"; },
-    didDrawCell: d => { if (d.section === "body") { doc.setDrawColor(230); doc.line(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height); } } });
-  y = doc.lastAutoTable.finalY + 20;
-  const rows = [["Subtotal:", money(s.sub)], [`HST ${HST}%:`, money(s.hst)], ["—"], ["Total:", money(s.total)], ...(s.paid ? [["Paid:", "-" + money(s.paid)]] : []), ["Amount Due (CAD):", money(s.bal), 1]];
-  if (y + rows.length * 19 > 755) { doc.addPage(); y = 60; }
-  const ty = y;
-  rows.forEach(([k, val, b]) => { if (k === "—") { doc.setDrawColor(200); doc.line(380, y - 6, R, y - 6); y += 6; return; } doc.setFont("helvetica", "bold"); doc.setFontSize(b ? 10.5 : 9.5); doc.text(k, 500, y, { align: "right" }); doc.setFont("helvetica", b ? "bold" : "normal"); doc.text(val, R, y, { align: "right" }); y += b ? 20 : 18; });
-  if (s.status === "paid") { const lp = (inv.payments || []).filter(p => !p.void).slice(-1)[0] || {}; doc.setTextColor(17, 128, 74); doc.setFont("helvetica", "bold"); doc.setFontSize(22); doc.text("PAID", L, ty + 10); doc.setFontSize(10); doc.setFont("helvetica", "normal"); doc.text(`${lp.method || ""}${lp.date ? " · " + longDate(lp.date) : ""}`, L, ty + 26); doc.setTextColor(...INK); }
-  const v = inv.vehicle || {};
-  const notes = [...String(inv.notes || "").split("\n"), [[v.year, v.make, v.model].filter(Boolean).join(" "), v.unit ? "Unit " + v.unit : "", v.plate, v.vin ? "VIN " + v.vin : ""].filter(Boolean).join(" · "), v.odometer ? "Odometer: " + v.odometer + " km" : "", inv.terms ? "Terms: " + inv.terms : "", sh.footer].filter(x => x && String(x).trim());
-  if (notes.length) { y += 14; if (y > 740) { doc.addPage(); y = 60; } doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.text("Notes / Terms", L, y); doc.setFont("helvetica", "normal"); y += 13; notes.forEach(l => { doc.splitTextToSize(String(l), 556).forEach(t => { if (y > 755) { doc.addPage(); y = 60; } doc.text(t, L, y); y += 12; }); }); }
-  const N = doc.getNumberOfPages(); for (let pg = 1; pg <= N; pg++) { doc.setPage(pg); doc.setFontSize(8.5); doc.setTextColor(...GREY); doc.text(`Page ${pg} of ${N} for Invoice #${inv.number}`, 306, 770, { align: "center" }); } doc.setTextColor(...INK);
+  const W = 612, R = 584, L = 28, DARK = [22, 27, 34], SOFT = [244, 246, 248], LINE = [226, 230, 234];
+  const s = invState(inv); const sh = S.shop; const v = inv.vehicle || {}; const bt = inv.billTo || {};
+  const head = () => {
+    doc.setFillColor(...DARK); doc.rect(0, 0, W, 96, "F"); doc.setFillColor(...RED); doc.rect(0, 96, W, 4, "F");
+    let lw = 0;
+    if (sh.logo && sh.logoW && sh.logoH) { try { const h = 56, w = Math.min(200, h * sh.logoW / sh.logoH); doc.addImage(sh.logo, sh.logo.startsWith("data:image/png") ? "PNG" : "JPEG", L, 20, w, w * sh.logoH / sh.logoW, "logo", "FAST"); lw = w; } catch (e) { } }
+    if (!lw) { doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(...RED); doc.text(sh.name || "", L, 56); }
+    doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(28); doc.text("INVOICE", R, 50, { align: "right" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(200, 205, 212); doc.text("# " + inv.number, R, 70, { align: "right" });
+    doc.setTextColor(...INK);
+  };
+  head();
+  // three columns: from, bill to, invoice details
+  let y = 128; const col = (x, title) => { doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...RED); doc.text(title, x, y); doc.setTextColor(...INK); };
+  col(L, "FROM"); col(214, "BILL TO");
+  const lines = (x, arr, w) => { let yy = y + 14; arr.filter(Boolean).forEach((l, k) => { doc.setFont("helvetica", k ? "normal" : "bold"); doc.setFontSize(k ? 9 : 10); doc.splitTextToSize(String(l), w).forEach(t => { doc.text(t, x, yy); yy += k ? 11.5 : 13; }); }); return yy; };
+  const fy = lines(L, [sh.name, ...String(sh.address || "").split("\n").map(x => x.trim()), sh.phone, sh.email, sh.hstNumber ? "HST # " + sh.hstNumber : ""], 175);
+  const by = lines(214, [bt.name || "Customer", bt.contact ? "Attn: " + bt.contact : "", ...String(bt.address || "").split("\n").map(x => x.trim()), bt.phone, bt.email], 160);
+  const meta = [["Invoice #", String(inv.number)], ["Date", longDate(inv.date)], ["Due", longDate(dueDate(inv)) || "On receipt"], ...(inv.po ? [["P.O. #", inv.po]] : []), ...(inv.workOrderNo ? [["Work order", "WO-" + inv.workOrderNo]] : [])];
+  doc.setFillColor(...SOFT); doc.roundedRect(392, y - 12, R - 392, Math.min(5, meta.length) * 17 + 12, 4, 4, "F");
+  let my = y + 4; meta.slice(0, 5).forEach(([k, val]) => { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GREY); doc.text(k, 402, my); doc.setTextColor(...INK); doc.setFont("helvetica", "bold"); doc.text(String(val), R - 10, my, { align: "right" }); my += 17; });
+  y = Math.max(fy, by, y + Math.min(5, meta.length) * 17) + 14;
+  // vehicle strip
+  const vparts = [["VEHICLE", [v.year, v.make, v.model].filter(Boolean).join(" ")], ["UNIT", v.unit], ["PLATE", v.plate], ["VIN", v.vin], ["ODOMETER", v.odometer ? Number(String(v.odometer).replace(/[^\d.]/g, "") || 0).toLocaleString("en-CA") + " km" : ""]].filter(x => x[1]);
+  if (vparts.length) {
+    doc.setDrawColor(...LINE); doc.setLineWidth(.75); doc.roundedRect(L, y, R - L, 40, 4, 4, "S");
+    const cw = (R - L) / vparts.length; vparts.forEach(([k, val], n) => { const x = L + 12 + n * cw; doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text(k, x, y + 15); doc.setTextColor(...INK); doc.setFontSize(9.5); doc.text(doc.splitTextToSize(String(val), cw - 16)[0], x, y + 29); });
+    y += 56;
+  }
+  // items grouped: parts, labour, other
+  const G = [["part", "PARTS", "Parts total"], ["labour", "LABOUR", "Labour total"], ["other", "OTHER CHARGES", "Other charges total"]];
+  const all = (inv.lines || []).filter(l => (l.desc || "").trim() || num(l.price)).map(l => ({ t: l.type === "labour" ? "labour" : l.type === "part" ? "part" : "other", n: l.desc || "", q: num(l.qty) || 1, p: num(l.price) }));
+  const body = [];
+  for (const [t, title, totl] of G) { const xs = all.filter(x => x.t === t); if (!xs.length) continue;
+    body.push([{ content: title, colSpan: 4, styles: { fontStyle: "bold", fontSize: 8.5, textColor: RED, fillColor: [255, 255, 255], cellPadding: { top: 12, bottom: 4, left: 8, right: 8 } } }]);
+    xs.forEach(x => body.push([x.n, x.q === 1 ? "1" : String(x.q), money(x.p), money(x.q * x.p)]));
+    if (G.filter(g => all.some(x => x.t === g[0])).length > 1) body.push([{ content: totl, colSpan: 3, styles: { halign: "right", fontStyle: "bold", textColor: GREY, fontSize: 9 } }, { content: money(r2(xs.reduce((a, x) => a + x.q * x.p, 0))), styles: { halign: "right", fontStyle: "bold" } }]);
+  }
+  let zebra = 0;
+  doc.autoTable({ startY: y, head: [["Description", "Qty", "Price", "Amount"]], body, theme: "plain", margin: { left: L, right: W - R, top: 120 },
+    styles: { fontSize: 9.5, cellPadding: { top: 7, bottom: 7, left: 8, right: 8 }, textColor: INK, lineColor: LINE }, headStyles: { fillColor: DARK, textColor: 255, fontStyle: "bold", fontSize: 9 },
+    columnStyles: { 0: { cellWidth: 300 }, 1: { halign: "center", cellWidth: 50 }, 2: { halign: "right" }, 3: { halign: "right", fontStyle: "bold" } },
+    didParseCell: d => { if (d.section === "head" && d.column.index > 0) d.cell.styles.halign = d.column.index === 1 ? "center" : "right";
+      if (d.section === "body" && d.row.raw.length === 4 && typeof d.row.raw[0] === "string") { if (d.column.index === 0) zebra++; if (zebra % 2 === 0) d.cell.styles.fillColor = SOFT; } },
+    didDrawCell: d => { if (d.section === "body") { doc.setDrawColor(...LINE); doc.setLineWidth(.5); doc.line(d.cell.x, d.cell.y + d.cell.height, d.cell.x + d.cell.width, d.cell.y + d.cell.height); } },
+    didDrawPage: d => { if (d.pageNumber > 1) head(); } });
+  y = doc.lastAutoTable.finalY + 18;
+  // totals box (right) and payments / stamp (left)
+  const rows = [["Subtotal", money(s.sub)], [`HST ${HST}%`, money(s.hst)], ["Total", money(s.total), "b"], ...(s.paid ? [["Paid", "-" + money(s.paid)]] : [])];
+  const need = rows.length * 18 + 40; if (y + need > 740) { doc.addPage(); head(); y = 124; }
+  const tx = 372, ty = y; let yy = y + 4;
+  rows.forEach(([k, val, b]) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(b ? 10.5 : 9.5); doc.setTextColor(...(b ? INK : GREY)); doc.text(k, tx + 10, yy); doc.setTextColor(...INK); doc.text(val, R - 10, yy, { align: "right" }); if (b) { doc.setDrawColor(...LINE); doc.line(tx, yy - 13, R, yy - 13); } yy += 18; });
+  doc.setFillColor(...(s.bal > 0.004 ? RED : [17, 128, 74])); doc.roundedRect(tx, yy - 8, R - tx, 28, 4, 4, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.text(s.bal > 0.004 ? "AMOUNT DUE (CAD)" : "PAID IN FULL", tx + 10, yy + 10); doc.text(money(s.bal), R - 10, yy + 10, { align: "right" }); doc.setTextColor(...INK);
+  const endR = yy + 28;
+  let ly = ty + 4; const pays = (inv.payments || []).filter(p => !p.void);
+  if (s.status === "paid" || pays.length) {
+    const paid = s.status === "paid"; doc.setDrawColor(...(paid ? [17, 128, 74] : [154, 92, 0])); doc.setTextColor(...(paid ? [17, 128, 74] : [154, 92, 0])); doc.setLineWidth(1.5);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(15); const st = paid ? "PAID" : "PART PAID"; const sw = doc.getTextWidth(st) + 20; doc.roundedRect(L, ly - 4, sw, 26, 3, 3, "S"); doc.text(st, L + 10, ly + 14); ly += 40;
+    doc.setTextColor(...GREY); doc.setFontSize(8); doc.text("PAYMENTS RECEIVED", L, ly); doc.setTextColor(...INK); ly += 13; doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+    pays.slice(-6).forEach(p => { doc.text(`${shortDate(p.date)}  ·  ${p.method || ""}${p.ref ? " #" + p.ref : ""}`, L, ly); doc.text(money(p.amount), L + 230, ly, { align: "right" }); ly += 12; });
+    doc.setLineWidth(.75);
+  }
+  y = Math.max(endR, ly) + 20;
+  // notes
+  const notes = [...String(inv.notes || "").split("\n"), inv.terms ? "Terms: " + inv.terms : ""].filter(x => x && String(x).trim());
+  if (notes.length) { if (y > 700) { doc.addPage(); head(); y = 124; } doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...RED); doc.text("NOTES", L, y); doc.setTextColor(...INK); doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); y += 13; notes.forEach(l => { doc.splitTextToSize(String(l), R - L).forEach(t => { doc.text(t, L, y); y += 12.5; }); }); }
+  const N = doc.getNumberOfPages(); for (let pg = 1; pg <= N; pg++) { doc.setPage(pg);
+    doc.setDrawColor(...LINE); doc.line(L, 752, R, 752); doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...INK); doc.text(sh.footer || "Thank you for your business!", 306, 766, { align: "center" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...GREY); doc.text([sh.name, sh.phone, sh.email].filter(Boolean).join("  ·  ") + (N > 1 ? `   ·   Page ${pg} of ${N}` : ""), 306, 779, { align: "center" }); }
+  doc.setTextColor(...INK);
   return doc.output("blob");
 }
 function statementPDF(f, invs) {
