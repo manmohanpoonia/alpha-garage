@@ -58,6 +58,11 @@
   --good:#4cc38a; --good-soft:#15301f; --warn:#e7ad4a; --warn-soft:#382a10; --bad:#ff8a80; --bad-soft:#3a1916;
   --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark}
 *{box-sizing:border-box}
+.pagehero{position:relative;overflow:hidden;border-radius:14px;margin-bottom:14px;padding:16px 18px;min-height:86px;display:flex;align-items:center;color:#fff;background:linear-gradient(90deg,#0d1117 0%,rgba(13,17,23,.9) 45%,rgba(13,17,23,.25) 100%),var(--art) right -20px center / auto 125% no-repeat,radial-gradient(70% 140% at 90% 110%,rgba(225,36,42,.45),transparent 60%),linear-gradient(160deg,#2b3441,#0b0e13)}
+.pagehero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#e1242a,rgba(225,36,42,0))}
+.pagehero h2{margin:0;font-family:var(--f-display);font-size:22px;color:#fff;line-height:1.15}.pagehero span{font-size:13.5px;color:rgba(255,255,255,.75)}.pagehero>div{position:relative;z-index:1;max-width:64%}
+@media (max-width:760px){.pagehero{min-height:76px;padding:12px 14px;background-position:0 0,right -40px center,0 0,0 0;background-size:auto,auto 110%,auto,auto}.pagehero h2{font-size:19px}.pagehero>div{max-width:70%}}
+.empty::before{content:"";display:block;height:70px;margin:0 auto 8px;max-width:220px;background:url(car.svg) center/contain no-repeat;opacity:.35}
 .hero{position:relative;overflow:hidden;border-radius:16px;margin-bottom:14px;min-height:150px;padding:20px 20px 18px;color:#fff;display:flex;align-items:flex-end;
   background:linear-gradient(90deg,#0d1117 0%,rgba(13,17,23,.92) 38%,rgba(13,17,23,.35) 70%,rgba(13,17,23,.15) 100%),url(car.svg) right -60px bottom -6px / auto 92% no-repeat,radial-gradient(80% 120% at 85% 120%,rgba(225,36,42,.55),transparent 60%),linear-gradient(160deg,#2b3441,#0b0e13);box-shadow:0 10px 30px rgba(13,17,23,.25)}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#e1242a,rgba(225,36,42,0))}
@@ -421,7 +426,7 @@ const UI = { jobFilter: "active", jobQ: "", invFilter: "unpaid", invKind: "all",
 const VIEWS = {};
 
 VIEWS.jobs = {
-  mount: () => `
+  mount: () => `<div class="pagehero" style="--art:url(lift.svg)"><div><h2>Work orders</h2><span>Every car in the shop</span></div></div>
     <div class="stats" id="jobStats"></div>
     <div class="toolbar">
       <div class="chips" role="group" aria-label="Show">
@@ -471,7 +476,7 @@ VIEWS.jobs = {
 };
 
 VIEWS.invoices = {
-  mount: () => `
+  mount: () => `<div class="pagehero" style="--art:url(bills.svg)"><div><h2>Invoices</h2><span>Bill customers and fleets</span></div></div>
     <div class="stats" id="invStats"></div>
     <div class="toolbar">
       <div class="chips" role="group" aria-label="Status">${[["unpaid", "Unpaid"], ["paid", "Paid"], ["all", "All"]].map(([k, l]) => `<button class="chip" data-if="${k}" aria-pressed="${UI.invFilter === k}">${l}</button>`).join("")}</div>
@@ -519,7 +524,7 @@ VIEWS.invoices = {
 };
 
 VIEWS.fleets = {
-  mount: () => `<div class="toolbar"><h2 class="grow" style="font-size:22px">Fleet customers</h2><button class="btn primary" id="newFleet">+ Add fleet company</button></div><div class="list" id="fleetList"></div>`,
+  mount: () => `<div class="pagehero" style="--art:url(van.svg)"><div><h2>Fleets</h2><span>Companies and their vans</span></div></div><div class="toolbar"><span class="grow"></span><button class="btn primary" id="newFleet">+ Add fleet company</button></div><div class="list" id="fleetList"></div>`,
   bind() { $("#newFleet").onclick = () => openFleet(null); },
   update() {
     if (!S.fleets.length) { $("#fleetList").innerHTML = `<div class="empty"><h3>No fleet companies yet</h3>Add each fleet company and its vans. Fleet jobs get their own invoice that stays unpaid until the company pays.<br><button class="btn primary" data-act="nf">+ Add fleet company</button></div>`; $("[data-act=nf]").onclick = () => openFleet(null); return; }
@@ -536,7 +541,7 @@ VIEWS.fleets = {
 };
 
 VIEWS.suppliers = {
-  mount: () => `
+  mount: () => `<div class="pagehero" style="--art:url(bills.svg)"><div><h2>Money</h2><span>Supplier bills</span></div></div>
     <div class="seg moneyseg" role="group" aria-label="Money"><a href="#register" ${R === "register" ? 'aria-current="page"' : ""}>Cash in &amp; out</a><a href="#suppliers" ${R === "suppliers" ? 'aria-current="page"' : ""}>Supplier bills</a></div>
     <button class="btn primary addbig" id="newSI">+ Add supplier bill</button>
     <div class="box" id="supUnpaidBox"><h3>Not paid yet <span class="money" id="supUnpaidTot"></span></h3><div class="list" id="supUnpaid"></div></div>
@@ -659,7 +664,7 @@ VIEWS.today = {
 };
 
 VIEWS.register = {
-  mount: () => `
+  mount: () => `<div class="pagehero" style="--art:url(bills.svg)"><div><h2>Money</h2><span>Cash in, out and the drawer</span></div></div>
     <div class="seg moneyseg" role="group" aria-label="Money"><a href="#register" ${R === "register" ? 'aria-current="page"' : ""}>Cash in &amp; out</a><a href="#suppliers" ${R === "suppliers" ? 'aria-current="page"' : ""}>Supplier bills</a></div>
     <div class="toolbar"><div class="seg" role="group" aria-label="Period"><button data-rm="day" aria-pressed="${UI.regMode === "day"}">Day</button><button data-rm="month" aria-pressed="${UI.regMode === "month"}">Month</button></div>
       <input type="${UI.regMode === "day" ? "date" : "month"}" id="regDate" value="${UI.regMode === "day" ? UI.regDate : UI.regDate.slice(0, 7)}" style="max-width:190px">
