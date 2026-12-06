@@ -15,8 +15,12 @@
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-#loginWrap{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:var(--bg,#eef1f4);padding:16px}
-#loginForm{width:100%;max-width:360px;background:var(--surface,#fff);color:var(--ink,#16202a);border:1px solid var(--line,#d6dce3);border-radius:14px;padding:22px;font-family:var(--f-body,system-ui)}
+#loginWrap{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;background:
+  radial-gradient(120% 60% at 50% 108%, rgba(225,36,42,.35), transparent 60%),
+  url(car.svg) center calc(100% - 28px) / min(1100px, 150vw) auto no-repeat,
+  radial-gradient(90% 70% at 50% 0%, #2a3340 0%, #10151c 55%, #07090c 100%)}
+#loginWrap::after{content:"";position:absolute;left:0;right:0;bottom:22px;height:2px;background:linear-gradient(90deg,transparent,#e1242a 30%,#e1242a 70%,transparent);opacity:.8;pointer-events:none}
+#loginForm{position:relative;z-index:1;margin-bottom:22vh;box-shadow:0 20px 60px rgba(0,0,0,.5);width:100%;max-width:360px;background:var(--surface,#fff);color:var(--ink,#16202a);border:1px solid var(--line,#d6dce3);border-radius:14px;padding:22px;font-family:var(--f-body,system-ui)}
 #loginForm h1{font-family:var(--f-display,system-ui);font-size:24px;margin:0 0 4px}
 #loginForm p{color:var(--muted,#5b6876);margin:0 0 14px}
 #loginForm label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}
@@ -54,6 +58,12 @@
   --good:#4cc38a; --good-soft:#15301f; --warn:#e7ad4a; --warn-soft:#382a10; --bad:#ff8a80; --bad-soft:#3a1916;
   --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark}
 *{box-sizing:border-box}
+.hero{position:relative;overflow:hidden;border-radius:16px;margin-bottom:14px;min-height:150px;padding:20px 20px 18px;color:#fff;display:flex;align-items:flex-end;
+  background:linear-gradient(90deg,#0d1117 0%,rgba(13,17,23,.92) 38%,rgba(13,17,23,.35) 70%,rgba(13,17,23,.15) 100%),url(car.svg) right -60px bottom -6px / auto 92% no-repeat,radial-gradient(80% 120% at 85% 120%,rgba(225,36,42,.55),transparent 60%),linear-gradient(160deg,#2b3441,#0b0e13);box-shadow:0 10px 30px rgba(13,17,23,.25)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#e1242a,rgba(225,36,42,0))}
+.hero .hx{position:relative;z-index:1;max-width:62%}.hero small{display:block;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.65);margin-bottom:4px}
+.hero h2{margin:0 0 4px;font-family:var(--f-display);font-size:26px;line-height:1.1;color:#fff}.hero span{font-size:14px;color:rgba(255,255,255,.78)}
+@media (max-width:760px){.hero{min-height:132px;padding:16px;background:linear-gradient(90deg,#0d1117 0%,rgba(13,17,23,.85) 45%,rgba(13,17,23,.1) 100%),url(car.svg) right -110px bottom -2px / auto 64% no-repeat,radial-gradient(80% 120% at 85% 120%,rgba(225,36,42,.55),transparent 60%),linear-gradient(160deg,#2b3441,#0b0e13)}.hero .hx{max-width:66%}.hero h2{font-size:21px}}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;padding-bottom:84px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:#161b22}
 h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:.01em}
@@ -603,10 +613,14 @@ const IC = {
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>'
 };
 VIEWS.today = {
-  mount: () => `<div class="bigbtns" id="bigBtns"></div><div class="stats" id="tStats"></div><div class="box" style="margin-bottom:12px"><h3>Cars in the shop <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">tap one to add parts or finish it</span></h3><div class="list" id="tShop"></div></div><div class="inout"><div class="box"><h3>Today's register <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400" id="tDate"></span></h3><div class="reg" id="tReg"></div></div><div class="box"><h3>Needs attention</h3><div class="list" id="tAttn"></div></div></div>`,
+  mount: () => `<div class="hero" id="tHero"><div class="hx"><small id="hDate"></small><h2 id="hHi">Welcome</h2><span id="hSub"></span></div></div><div class="bigbtns" id="bigBtns"></div><div class="stats" id="tStats"></div><div class="box" style="margin-bottom:12px"><h3>Cars in the shop <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400">tap one to add parts or finish it</span></h3><div class="list" id="tShop"></div></div><div class="inout"><div class="box"><h3>Today's register <span class="muted" style="font-size:13px;font-family:var(--f-body);font-weight:400" id="tDate"></span></h3><div class="reg" id="tReg"></div></div><div class="box"><h3>Needs attention</h3><div class="list" id="tAttn"></div></div></div>`,
   bind() {},
   update() {
     const td = today(); const cl = S.closings.find(c => c.id === td);
+    { const h = new Date().getHours(); $("#hHi").textContent = (h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening") + ", Alpha Auto";
+      $("#hDate").textContent = new Date().toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" });
+      const nIn = S.workorders.filter(w => w.status !== "done").length; const owe = r2(S.invoices.reduce((a, i) => a + Math.max(0, num(i.balance ?? 0)), 0));
+      $("#hSub").textContent = (nIn ? nIn + (nIn === 1 ? " car" : " cars") + " in the shop" : "No cars in the shop right now"); }
     $("#bigBtns").innerHTML = `
       <button class="big wo" data-b="wo">${IC.wo}<b>Car in</b><small>New work order</small></button>
       <button class="big in" data-b="in">${IC.in}<b>Receive money</b><small>Payment or cash job</small></button>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420">
+<defs>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4250"/><stop offset=".55" stop-color="#1b2029"/><stop offset="1" stop-color="#0b0e13"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b6b80" stop-opacity=".9"/><stop offset="1" stop-color="#151a22" stop-opacity=".95"/></linearGradient>
+<radialGradient id="tail" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff3b3b"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>
+<radialGradient id="head" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+<radialGradient id="shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="rim" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#9aa3ad"/><stop offset=".6" stop-color="#4a525c"/><stop offset="1" stop-color="#22272e"/></radialGradient>
+</defs>
+<ellipse cx="600" cy="372" rx="560" ry="34" fill="url(#shadow)"/>
+<!-- body -->
+<path d="M70 300 C 66 262 82 236 130 226 L 300 206 C 360 160 430 118 520 106 C 640 92 760 98 850 132 C 900 150 950 186 990 206 L 1090 222 C 1128 230 1142 252 1140 282 L 1136 318 C 1134 330 1124 336 1110 336 L 1010 336 A 82 82 0 0 0 850 336 L 352 336 A 82 82 0 0 0 192 336 L 96 336 C 80 336 72 326 70 314 Z" fill="url(#body)"/>
+<!-- roof highlight -->
+<path d="M330 204 C 390 158 450 124 528 114 C 640 100 752 106 840 138" fill="none" stroke="#8d98a6" stroke-opacity=".55" stroke-width="3"/>
+<!-- windows -->
+<path d="M352 202 C 400 166 450 138 520 128 L 590 124 L 584 202 Z" fill="url(#glass)"/>
+<path d="M604 124 C 690 120 770 128 830 152 C 860 166 884 184 900 200 L 600 202 Z" fill="url(#glass)"/>
+<!-- belt line + door lines -->
+<path d="M150 236 L 1080 232" stroke="#5c6673" stroke-opacity=".7" stroke-width="2"/>
+<path d="M592 206 L 588 330 M 870 206 C 880 260 884 300 880 330" stroke="#0a0d11" stroke-width="2.5" fill="none"/>
+<path d="M500 250 h 46 M 790 250 h 46" stroke="#7e8894" stroke-width="5" stroke-linecap="round"/>
+<!-- lights -->
+<path d="M1098 236 C 1120 240 1132 252 1134 268 L 1100 262 Z" fill="#fff4cc"/>
+<ellipse cx="1140" cy="256" rx="80" ry="40" fill="url(#head)" opacity=".55"/>
+<path d="M76 262 C 80 248 96 240 118 238 L 120 262 Z" fill="#e1242a"/>
+<ellipse cx="80" cy="254" rx="60" ry="34" fill="url(#tail)" opacity=".7"/>
+<!-- red stripe -->
+<path d="M160 290 L 1100 284" stroke="#e1242a" stroke-width="4" stroke-opacity=".9"/>
+<!-- wheels -->
+<g><circle cx="272" cy="336" r="72" fill="#0a0c10"/><circle cx="272" cy="336" r="46" fill="url(#rim)"/><circle cx="272" cy="336" r="12" fill="#14181e"/>
+<g stroke="#2a3038" stroke-width="7"><path d="M272 292 V 380 M 228 336 H 316 M 241 305 L 303 367 M 303 305 L 241 367"/></g></g>
+<g><circle cx="930" cy="336" r="72" fill="#0a0c10"/><circle cx="930" cy="336" r="46" fill="url(#rim)"/><circle cx="930" cy="336" r="12" fill="#14181e"/>
+<g stroke="#2a3038" stroke-width="7"><path d="M930 292 V 380 M 886 336 H 974 M 899 305 L 961 367 M 961 305 L 899 367"/></g></g>
+</svg>
