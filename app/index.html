@@ -739,6 +739,7 @@ VIEWS.reports = {
     const sis = S.supplierInvoices.filter(x => inR(x.date));
     const hstPaid = r2(sum(sis, x => num(x.hst)) + sum(S.entries.filter(e => e.dir === "out" && inR(e.date)), e => num(e.hst)));
     const f = flows(inR);
+    const hstCash = r2(sum(S.entries.filter(e => e.dir === "in" && !e.void && inR(e.date)), e => num(e.hst)));
     const costLines = invs.flatMap(x => (x.i.lines || []).filter(l => l.type === "part" && l.cost != null && l.cost !== ""));
     const pCharged = sum(costLines, l => num(l.qty) * num(l.price)), pCost = sum(costLines, l => num(l.qty) * num(l.cost));
     const custOwe = sum(S.invoices.filter(i => i.kind !== "fleet").map(invState), s => s.status !== "paid" ? s.bal : 0);
@@ -752,7 +753,7 @@ VIEWS.reports = {
     const voids = VOIDABLE.flatMap(c => (VOIDED[c] || []).filter(x => inR((x.voidedAt || "").slice(0, 10))).map(x => ({ c, x })));
     $("#rBody").innerHTML =
       tbl("Sales (invoices dated in period)", [["Parts", sales.parts], ["Labour", sales.labour], ...(sales.other ? [["Other charges", sales.other]] : []), ["Subtotal", sales.sub], ["HST collected", sales.hst], ["Total invoiced", sales.total], ["of which fleet (before HST)", fleetSales]]) +
-      tbl("HST", [["HST collected on invoices", sales.hst], ["HST paid on supplier invoices", hstPaid], ["Difference (collected − paid)", r2(sales.hst - hstPaid)]]) +
+      tbl("HST", [["HST collected on invoices", sales.hst], ...(hstCash ? [["HST collected on cash jobs", hstCash]] : []), ["HST paid on supplier invoices", hstPaid], ["Difference (collected − paid)", r2(sales.hst + hstCash - hstPaid)]]) +
       tbl("Money in by method", byKey(f.ins, "method"), f.tin) +
       tbl("Money out by type", byKey(f.outs, "sub"), f.tout) +
       tbl("Money out by method", byKey(f.outs, "method"), f.tout) +
@@ -1745,12 +1746,28 @@ function openReceive() {
       <div class="box" id="rvInv"><h3>Who is paying?</h3><input type="search" id="rvQ" placeholder="Search name, plate, invoice #"><div class="picklist" id="rvList"></div></div>
       <div class="box" id="rvOther" hidden><div class="grid"><label class="f">Received from<input type="text" id="rvFrom" placeholder="Customer name"></label>
         <label class="f">Type<input type="text" id="rvCat" list="rvCats" value="Small job (no work order)"></label><datalist id="rvCats"><option value="Small job (no work order)"><option value="Tire sale"><option value="Parts sale"><option value="Supplier refund"><option value="Other income"></datalist>
-        <label class="f full">What for<input type="text" id="rvDesc" placeholder="e.g. tire patch, plate ABC123"></label></div><div id="rvHint"></div></div>
-      <div class="box"><h3>Amount</h3><input type="number" inputmode="decimal" step="0.01" id="rvAmt" class="bigamt" placeholder="0.00">${chipsHTML("rvM", PAY_METHODS, "Cash")}
+        <label class="f full">What for<input type="text" id="rvDesc" placeholder="e.g. tire patch, plate ABC123"></label></div>
+        <label class="check" style="margin-top:6px"><input type="checkbox" id="rvHst"> Charge HST (${HST}%)</label>
+        <div class="grid" id="rvNetBox" hidden><label class="f">Price before HST<input type="number" inputmode="decimal" step="0.01" id="rvNet" placeholder="0.00"></label><div class="f"><span>With HST</span><div id="rvHstLine" style="font-weight:700;font-size:18px;margin-top:8px">$0.00</div></div></div>
+        <div id="rvHint"></div></div>
+      <div class="box"><h3 id="rvAmtH">Amount</h3><input type="number" inputmode="decimal" step="0.01" id="rvAmt" class="bigamt" placeholder="0.00">${chipsHTML("rvM", PAY_METHODS, "Cash")}
+        <div id="rvSplit" hidden><h3 style="margin-top:14px">Second payment</h3><input type="number" inputmode="decimal" step="0.01" id="rvAmt2" class="bigamt" placeholder="0.00">${chipsHTML("rvM2", PAY_METHODS, "Debit")}<div id="rvTot" style="font-weight:700;margin-top:8px"></div></div>
+        <button type="button" class="btn small" id="rvSplitGo" style="margin-top:10px">+ Paid two ways (part cash, part card)</button>
         <div class="grid"><label class="f">Reference (optional)<input type="text" id="rvRef"></label><label class="f">Date<input type="date" id="rvDate" value="${today()}"></label></div></div>`,
     foot: `<button class="btn" id="rvClose">Cancel</button><button class="btn good" id="rvGo">Save money in</button>`,
     bind(root) {
-      const getM = bindChips(root, "rvM");
+      const getM = bindChips(root, "rvM"), getM2 = bindChips(root, "rvM2");
+      let split = false, target = 0;
+      const A1 = $("#rvAmt", root), A2 = $("#rvAmt2", root);
+      const showTot = () => { const t = r2(num(A1.value) + num(A2.value)); $("#rvTot", root).textContent = split ? `Total received ${money(t)}` + (target && Math.abs(t - target) > 0.004 ? ` · should be ${money(target)}` : "") : ""; };
+      sheet.setTarget = t => { target = r2(t); if (split) { A1.value = target ? r2(Math.max(0, target - num(A2.value))).toFixed(2) : A1.value; } else A1.value = target ? target.toFixed(2) : ""; showTot(); };
+      $("#rvSplitGo", root).onclick = () => { split = !split; $("#rvSplit", root).hidden = !split; $("#rvAmtH", root).textContent = split ? "First payment" : "Amount"; $("#rvSplitGo", root).textContent = split ? "Paid one way only" : "+ Paid two ways (part cash, part card)";
+        if (split) { target = r2(num(A1.value)); A2.value = ""; A2.focus(); } else { A1.value = target ? target.toFixed(2) : A1.value; A2.value = ""; } showTot(); };
+      A2.addEventListener("input", () => { if (target) A1.value = r2(Math.max(0, target - num(A2.value))).toFixed(2); showTot(); });
+      A1.addEventListener("input", () => { if (split && target) A2.value = r2(Math.max(0, target - num(A1.value))).toFixed(2); else if (!split) target = 0; showTot(); });
+      const hstCalc = () => { const n = r2(num($("#rvNet", root).value)); const t = r2(n * (1 + HST / 100)); $("#rvHstLine", root).textContent = money(t) + (n ? ` (HST ${money(r2(t - n))})` : ""); sheet.setTarget(t); };
+      $("#rvHst", root).onchange = e => { $("#rvNetBox", root).hidden = !e.target.checked; if (e.target.checked) { if (!num($("#rvNet", root).value) && num(A1.value) && !split) $("#rvNet", root).value = A1.value; hstCalc(); $("#rvNet", root).focus(); } };
+      $("#rvNet", root).oninput = hstCalc;
       $$("[data-md]", root).forEach(b => b.onclick = () => { mode = b.dataset.md; $$("[data-md]", root).forEach(x => x.setAttribute("aria-pressed", x === b)); $("#rvInv", root).hidden = mode !== "inv"; $("#rvOther", root).hidden = mode === "inv"; });
       $("#rvQ", root).oninput = e => { q = e.target.value.toLowerCase(); sheet.refresh(); };
       const hint = () => { const t = [$("#rvFrom", root).value, $("#rvDesc", root).value].join(" ").trim().toLowerCase(); const hb = $("#rvHint", root);
@@ -1761,8 +1778,13 @@ function openReceive() {
       sheet.sel = sel;
       $("#rvClose", root).onclick = closeSheet;
       $("#rvGo", root).onclick = async () => {
-        const amt = r2(num($("#rvAmt", root).value)); if (amt <= 0) { toast("Enter the amount"); return; }
-        const date = $("#rvDate", root).value || today(), method = getM(), ref = $("#rvRef", root).value.trim();
+        const parts = [{ amount: r2(num(A1.value)), method: getM() }, ...(split ? [{ amount: r2(num(A2.value)), method: getM2() }] : [])].filter(x => x.amount > 0);
+        const amt = r2(parts.reduce((a, x) => a + x.amount, 0)); if (amt <= 0) { toast("Enter the amount"); return; }
+        if (split && parts.length === 2 && parts[0].method === parts[1].method) { toast("Both payments have the same method. Pick a different one for the second, or use one payment."); return; }
+        const withHst = mode !== "inv" && $("#rvHst", root).checked, net = r2(num($("#rvNet", root).value));
+        if (withHst && !(net > 0)) { toast("Type the price before HST"); return; }
+        if (withHst && amt < net) { toast("The money received is less than the price"); return; }
+        const date = $("#rvDate", root).value || today(), method = parts.map(x => x.method).join(" + "), ref = $("#rvRef", root).value.trim();
         $("#rvGo", root).disabled = true;
         try {
           if (mode === "inv") {
@@ -1770,17 +1792,23 @@ function openReceive() {
             if (woSel.length) {
               const w = woSel[0];
               if (w.invoiceId) { toast("That job already has an invoice. Pick the invoice instead."); $("#rvGo", root).disabled = false; return; }
-              await save("entries", newId("entries"), { dir: "in", date, party: woWho(w), category: "Work order payment", desc: `WO-${w.number} · ${vehLabel(w.vehicle)}`, method, amount: amt, ref, workOrderId: w.id });
+              for (const x of parts) await save("entries", newId("entries"), { dir: "in", date, party: woWho(w), category: "Work order payment", desc: `WO-${w.number} · ${vehLabel(w.vehicle)}`, method: x.method, amount: x.amount, ref, workOrderId: w.id });
               toast(`${money(amt)} received for WO-${w.number}`); closeSheet(); return;
             }
             const invs = [...sel].filter(k => k.startsWith("inv:")).map(k => byId("invoices", k.slice(4))).filter(Boolean); if (!invs.length) { toast("Pick the job or invoice, or switch to No invoice"); $("#rvGo", root).disabled = false; return; }
             const owing = r2(invs.reduce((a, i) => a + invState(i).bal, 0)); if (amt > owing + 0.004) { toast(`That's more than the ${money(owing)} owing`); $("#rvGo", root).disabled = false; return; }
-            let left = amt;
-            for (const i of invs.sort((a, b) => (a.number || 0) - (b.number || 0))) { if (left <= 0) break; const pay = r2(Math.min(left, invState(i).bal)); left = r2(left - pay); const c = clone(i); delete c.id; c.payments = [...(c.payments || []), { date, method, ref, amount: pay, ...stamp() }]; await save("invoices", i.id, c); }
+            const queue = parts.map(x => ({ ...x }));
+            for (const i0 of invs.sort((a, b) => (a.number || 0) - (b.number || 0))) {
+              const i = byId("invoices", i0.id) || i0; let bal = invState(i).bal; const adds = [];
+              for (const x of queue) { if (bal <= 0.004) break; if (x.amount <= 0.004) continue; const pay = r2(Math.min(x.amount, bal)); x.amount = r2(x.amount - pay); bal = r2(bal - pay); adds.push({ date, method: x.method, ref, amount: pay, ...stamp() }); }
+              if (adds.length) { const c = clone(i); delete c.id; c.payments = [...(c.payments || []), ...adds]; await save("invoices", i.id, c); }
+            }
           } else {
-            await save("entries", newId("entries"), { dir: "in", date, party: $("#rvFrom", root).value.trim(), category: $("#rvCat", root).value.trim(), desc: $("#rvDesc", root).value.trim(), method, amount: amt, ref });
+            const hstAll = withHst ? r2(amt - net) : 0; let hstLeft = hstAll; const grp = parts.length > 1 ? newId("entries") : "";
+            for (const [k, x] of parts.entries()) { const h = k === parts.length - 1 ? hstLeft : r2(hstAll * x.amount / amt); hstLeft = r2(hstLeft - h);
+              await save("entries", newId("entries"), { dir: "in", date, party: $("#rvFrom", root).value.trim(), category: $("#rvCat", root).value.trim(), desc: $("#rvDesc", root).value.trim() + (parts.length > 1 ? ` (part ${k + 1} of 2, total ${money(amt)})` : ""), method: x.method, amount: x.amount, ref, ...(withHst ? { hst: h, net: r2(x.amount - h) } : {}), ...(grp ? { splitId: grp } : {}) }); }
           }
-          toast(`${money(amt)} received (${method})`); closeSheet();
+          toast(`${money(amt)} received (${method})` + (withHst ? ` incl. ${money(r2(amt - net))} HST` : "")); closeSheet();
         } catch (e) { $("#rvGo", root).disabled = false; }
       };
     },
@@ -1797,7 +1825,7 @@ function openReceive() {
       const gHTML = gl.map(g => { const on = g.xs.some(x => sel.has("inv:" + x.i.id)); return `<button type="button" class="payer ${on ? "on" : ""}" data-pg="${esc(g.k)}"><span class="main"><b>${esc(g.name || "Customer")}</b> ${g.fleet ? pill("fleet", "Fleet") : ""}<small>${g.xs.length} invoice${g.xs.length === 1 ? "" : "s"} owing</small></span><b class="money">${money(g.bal)}</b></button>${on && g.xs.length > 1 ? `<div class="payinv"><div class="muted" style="font-size:12.5px">Untick any invoice they are not paying now:</div>${g.xs.map(({ i, s }) => `<label><input type="checkbox" data-pk="inv:${esc(i.id)}" ${sel.has("inv:" + i.id) ? "checked" : ""}><span class="main">INV-${esc(i.number)} <span class="muted">${esc(shortDate(i.date))}</span><small>${esc(vehLabel(i.vehicle))}</small></span><b class="money">${money(s.bal)}</b></label>`).join("")}</div>` : ""}`; }).join("");
       box.innerHTML = (gHTML || `<div class="muted">${q ? "Nobody matches." : "Nobody owes money right now."} For a small job with no invoice, choose "Cash job".</div>`)
         + (woHTML ? `<details class="more" ${[...sel].some(k => k.startsWith("wo:")) ? "open" : ""}><summary>Deposit on a car still in the shop</summary>${woHTML}</details>` : "");
-      const setAmt = () => { const t = r2([...sel].reduce((a, key) => { if (key.startsWith("inv:")) { const i = byId("invoices", key.slice(4)); return a + (i ? invState(i).bal : 0); } const w = byId("workorders", key.slice(3)); return a + (w ? Math.max(0, totals(w.lines, S.shop.hstRate).total - woReceived(w.id)) : 0); }, 0)); $("#rvAmt").value = t ? t.toFixed(2) : ""; };
+      const setAmt = () => { const t = r2([...sel].reduce((a, key) => { if (key.startsWith("inv:")) { const i = byId("invoices", key.slice(4)); return a + (i ? invState(i).bal : 0); } const w = byId("workorders", key.slice(3)); return a + (w ? Math.max(0, totals(w.lines, S.shop.hstRate).total - woReceived(w.id)) : 0); }, 0)); if (sheet.setTarget) sheet.setTarget(t); else $("#rvAmt").value = t ? t.toFixed(2) : ""; };
       $$("[data-pg]", box).forEach(b => b.onclick = () => { const g = groups.get(b.dataset.pg); const on = g.xs.some(x => sel.has("inv:" + x.i.id)); sel.clear(); if (!on) g.xs.forEach(x => sel.add("inv:" + x.i.id)); setAmt(); sheet.refresh(); });
       $$("[data-pk]", box).forEach(c => c.onchange = () => {
         const k = c.dataset.pk;
